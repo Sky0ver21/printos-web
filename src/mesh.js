@@ -8,7 +8,19 @@ export async function openModel(file) {
   const name = file.name;
   if (/\.stl$/i.test(name)) return {kind: 'stl', name, buf};
   if (/\.3mf$/i.test(name)) return {kind: '3mf', name, buf, zip: await JSZip.loadAsync(buf)};
-  throw new Error('Formato não suportado. Use .3mf ou .stl');
+  if (/\.zip$/i.test(name)) {   // ZIP com varios STL / 3MF dentro: cada arquivo (e cada mesa de um 3MF) vira uma "mesa"
+    const z = await JSZip.loadAsync(buf), parts = [];
+    for (const path of Object.keys(z.files).sort()) {
+      const f = z.files[path];
+      if (f.dir || /(^|\/)(__MACOSX|\.)/.test(path) || !/\.(stl|3mf)$/i.test(path)) continue;
+      if (parts.length >= 60) break;
+      const b = await f.async('arraybuffer'), short = path.split('/').pop();
+      parts.push(/\.stl$/i.test(short) ? {kind: 'stl', name: short, buf: b} : {kind: '3mf', name: short, buf: b, zip: await JSZip.loadAsync(b)});
+    }
+    if (!parts.length) throw new Error('O ZIP não tem nenhum arquivo .stl ou .3mf.');
+    return {kind: 'bundle', name, parts};
+  }
+  throw new Error('Formato não suportado. Use .stl, .3mf ou um .zip com eles');
 }
 
 async function text(zip, path) {
@@ -17,6 +29,14 @@ async function text(zip, path) {
 }
 
 export async function listPlates(model) {
+  if (model.kind === 'bundle') {
+    model.flat = [];
+    for (const part of model.parts) for (const pl of await listPlates(part)) {
+      const multi = part.kind === '3mf' && pl.name;
+      model.flat.push({n: model.flat.length + 1, name: part.name.replace(/\.(stl|3mf)$/i, '') + (part.kind === '3mf' ? ' · mesa ' + pl.n + (multi ? ' — ' + pl.name : '') : ''), origMin: pl.origMin, origG: pl.origG, sub: part, subPlate: pl.n});
+    }
+    return model.flat;
+  }
   if (model.kind === 'stl') return [{n: 1, name: 'peça única', origMin: null, origG: null}];
   const zip = model.zip;
   const info = {};
@@ -77,6 +97,7 @@ function stlTriangles(buf) {
 }
 
 export async function getTriangles(model, plate) {
+  if (model.kind === 'bundle') { const e = model.flat.find(x => x.n === plate); if (!e) throw new Error('Peça não encontrada no ZIP.'); return getTriangles(e.sub, e.subPlate); }
   if (model.kind === 'stl') return stlTriangles(model.buf);
   const zip = model.zip;
   const main = await text(zip, '3D/3dmodel.model');
@@ -140,12 +161,12 @@ export async function getTriangles(model, plate) {
 export function toStl(T, R) {
   const n = T.length / 9;
   const P = new Float64Array(T.length);
-  let mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18, mnz = 1e18;
+  let mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18, mnz = 1e18, mxz = -1e18;
   for (let i = 0; i < T.length; i += 3) {
     let x = T[i], y = T[i + 1], z = T[i + 2];
     if (R) { const a = R[0][0] * x + R[0][1] * y + R[0][2] * z, b = R[1][0] * x + R[1][1] * y + R[1][2] * z, c = R[2][0] * x + R[2][1] * y + R[2][2] * z; x = a; y = b; z = c; }
     P[i] = x; P[i + 1] = y; P[i + 2] = z;
-    if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; if (z < mnz) mnz = z;
+    if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; if (z < mnz) mnz = z; if (z > mxz) mxz = z;
   }
   const cx = (mnx + mxx) / 2, cy = (mny + mxy) / 2;
   const buf = new ArrayBuffer(84 + n * 50);
@@ -159,5 +180,5 @@ export function toStl(T, R) {
       dv.setFloat32(o + v * 12 + 8, P[i * 9 + v * 3 + 2] - mnz, true);
     }
   }
-  return {buf, size: [mxx - mnx, mxy - mny]};
+  return {buf, size: [mxx - mnx, mxy - mny, mxz - mnz]};
 }

@@ -1,5 +1,5 @@
 // Analise de balancos (overhang), camadas criticas e busca de posicao com menos suporte. (porta do orient.py)
-const BED_XY = 210, BED_Z = 250, MIN_BASE = 30;
+const MIN_BASE = 30;
 
 function prep(T) {
   const n = T.length / 9;
@@ -71,7 +71,7 @@ function zonesOf(per, layer, minArea = 1) {
   }).sort((x, y) => y.area - x.area);
 }
 
-export function analyze(T, angle = 45, layer = 0.2, top = 3) {
+export function analyze(T, angle = 45, layer = 0.2, top = 3, bed = {w: 210, d: 210, h: 250}) {
   const P = prep(T);
   // direcoes: maiores faces planas + esfera de Fibonacci
   const flat = new Map();
@@ -86,7 +86,7 @@ export function analyze(T, angle = 45, layer = 0.2, top = 3) {
   const rows = dirs.map(d => {
     const R = rotFromDown(d);
     const m = metrics(T, P, R, angle, layer, false);
-    const fits = m.xy[0] <= BED_XY && m.xy[1] <= BED_XY && m.height <= BED_Z;
+    const fits = m.xy[0] <= bed.w - 10 && m.xy[1] <= bed.d - 10 && m.height <= bed.h;
     const score = m.proxy + (m.contact < MIN_BASE ? 1e6 : 0) + 2 * m.height + (fits ? 0 : 1e9);
     const dn = Math.hypot(...d);
     return {score, R, m, d: d.map(x => x / dn)};

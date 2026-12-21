@@ -44,7 +44,7 @@ void main(){
 }`;
 
 export function createViewer(cv, data, opts = {}) {
-  const {layerH = 0.2, onInfo} = opts;
+  const {layerH = 0.2, onInfo, bed: BED = [220, 220]} = opts;
   let gl = cv.getContext('webgl2', {antialias: true}), v2 = !!gl, ext = null;
   if (!gl) { gl = cv.getContext('webgl', {antialias: true}); ext = gl && gl.getExtension('ANGLE_instanced_arrays'); }
   if (!gl || (!v2 && !ext)) { onInfo && onInfo('Seu navegador não suporta o visualizador 3D (WebGL).'); return null; }
@@ -82,11 +82,12 @@ export function createViewer(cv, data, opts = {}) {
   LEGEND.forEach((c2, i) => catPal.set(c2.color, i * 3));
   catPal.set([.1, .12, .15], 8 * 3); catPal.set([.2, .23, .28], 9 * 3);
 
-  // mesa de impressao 220x220 + grade (instancias estaticas)
+  // mesa de impressao (tamanho da maquina escolhida) + grade (instancias estaticas)
   const bed = [];
   const bx = (x1, y1, x2, y2, w, h, col, z) => bed.push(x1, y1, z, x2, y2, z, col, w, h, 0);
-  bx(0, 110, 0, 220, 110, 0, 8, 220, 0.6, 0); // placa
-  for (let g = 20; g < 220; g += 20) { bx(0, g, 0.02, 220, g, 0.02, 9, 0.25, 0.1, 0); bx(g, 0, 0.02, g, 220, 0.02, 9, 0.25, 0.1, 0); }
+  bx(0, BED[1] / 2, 0, BED[0], BED[1] / 2, 0, 8, BED[1], 0.6, 0); // placa
+  for (let g = 20; g < BED[1]; g += 20) bx(0, g, 0.02, BED[0], g, 0.02, 9, 0.25, 0.1, 0);
+  for (let g = 20; g < BED[0]; g += 20) bx(g, 0, 0.02, g, BED[1], 0.02, 9, 0.25, 0.1, 0);
   const bedArr = Float32Array.from(bed);
   // corrige z da grade (acima da placa)
   for (let i = 0; i < bedArr.length; i += 10) if (bedArr[i + 6] === 9) { bedArr[i + 2] = 0.12; bedArr[i + 5] = 0.12; }

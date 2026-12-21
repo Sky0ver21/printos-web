@@ -32,6 +32,39 @@ ul.why{margin:8px 0;padding-left:20px;color:var(--mut)}
 .hide{display:none}.note{color:var(--mut);font-size:13px;margin-top:6px}
 .progbar{height:8px;background:#0f1218;border-radius:99px;margin-top:10px;overflow:hidden}.progbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 .row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:6px}
+.mgrid .mg{margin:0;font-weight:500;font-size:13px;display:flex;gap:8px;align-items:center;background:#0f1218;border:1px solid var(--line);border-radius:9px;padding:8px 10px;cursor:pointer}
+.mgrid .mg.sel{border-color:var(--acc);background:#16233d}.mgrid input{width:auto}.mgrid .mb{grid-column:1/-1;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
+.jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:12px}
+.job{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0f1218}.job.cur{border-color:var(--acc)}.job.bad{border-color:var(--bad)}
+.job h4{margin:0 0 6px;font-size:14px}.job .kv{margin:6px 0;grid-template-columns:1fr 1fr}.job button{padding:7px 12px;font-size:13px;margin:4px 4px 0 0}
+.acct{margin-left:auto;display:flex;gap:8px;align-items:center}
+.acct button{padding:7px 14px;font-size:13px}
+.chipu{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:13px;cursor:pointer;color:var(--tx)}
+.chipu b{color:var(--acc)}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto;z-index:50}
+.modal.hide{display:none}
+.mbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;width:100%;max-width:880px;position:relative}
+.mbox.sm{max-width:420px}
+.mx{position:absolute;right:12px;top:10px;background:transparent;color:var(--mut);font-size:22px;padding:4px 10px}
+.tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{flex:1;background:#0f1218;color:var(--mut);border:1px solid var(--line)}.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px}
+.plan{border:1px solid var(--line);border-radius:14px;padding:18px;background:#0f1218;display:flex;flex-direction:column}
+.plan.cur{border-color:var(--ok)}.plan.hot{border-color:var(--acc)}
+.plan h3{margin:0}.plan .pr{font-size:28px;font-weight:800;margin:6px 0}.plan .pr small{font-size:13px;color:var(--mut);font-weight:400}
+.plan ul{padding-left:18px;margin:8px 0 16px;color:var(--mut);font-size:13px;flex:1}.plan li{margin:4px 0}
+.badge{display:inline-block;background:#16233d;color:#9cc2ff;border-radius:99px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px}
+.badge.ok{background:#12301f;color:#6fe0a0}
+.lock{border:1px dashed var(--acc);border-radius:12px;padding:16px;background:#101828;margin-top:12px}
+details.adv{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#0f1218}
+details.adv summary{cursor:pointer;font-weight:700}
+.row4{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
+.row4 label{margin:10px 0 4px;font-size:13px}
+.fmts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:10px}
+.fmts button{text-align:left;background:#0f1218;border:1px solid var(--line);color:var(--tx);font-weight:600}.fmts small{display:block;font-weight:400;color:var(--mut);font-size:12px;margin-top:2px}
+.mach{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.mach span{background:#0f1218;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px;color:var(--mut)}
+.quota{font-size:13px;color:var(--mut);margin-top:8px}.quota b{color:var(--tx)}
+@media(max-width:560px){.acct{margin-left:0;width:100%}}
 .legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:12px}
 .chip{display:flex;gap:10px;align-items:flex-start;background:#0f1218;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;margin:0;font-weight:500}
 .chip input{width:auto;margin-top:3px}.chip i{width:14px;height:14px;border-radius:4px;flex:none;margin-top:3px;box-shadow:0 0 0 1px #0006 inset}
@@ -40,16 +73,19 @@ ul.why{margin:8px 0;padding-left:20px;color:var(--mut)}
 footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-size:12px}
 </style></head><body>
 <header><h1>PrintOS</h1><span>perfil de impressão inteligente</span>
-<div class="steps"><b id="s1" class="on">1 Impressora</b><b id="s2">2 Perguntas</b><b id="s3">3 Fatiar</b></div></header>
+<div class="steps"><b id="s1" class="on">1 Impressora</b><b id="s2">2 Perguntas</b><b id="s3">3 Fatiar</b></div>
+<div class="acct"><button class="ghost" id="btnPlans">Planos</button><span id="acctBox"></span></div></header>
 <main>
 
 <section id="p1" class="card">
   <h2>Vamos começar</h2><p class="sub">Algumas perguntas rápidas. Ficam salvas só neste navegador.</p>
-  <label>Modelo da impressora</label>
-  <select id="printer"><option>Creality Ender-3 V3 SE</option></select>
-  <div class="note">Por enquanto o PrintOS tem perfil completo só para esta impressora.</div>
-  <div class="row"><div><label>Material usado</label><select id="material"><option>PLA</option><option>PETG</option><option>TPU</option></select></div>
-  <div><label>Bico (mm)</label><select id="nozzle"><option>0.4</option></select></div></div>
+  <label>Impressoras <span class="note" style="font-weight:400">— marque uma ou várias. Com várias, o PrintOS fatia a mesma peça para cada uma e mostra lado a lado.</span></label>
+  <div id="machGrid"></div>
+  <div class="mach" id="machInfo"></div>
+  <div class="note" id="machNote"></div>
+  <div id="customRow" class="row4 hide"><div><label>Mesa — largura (mm)</label><input id="cw" type="number" min="50" max="1000"></div><div><label>Mesa — profundidade (mm)</label><input id="cd" type="number" min="50" max="1000"></div><div><label>Altura máxima (mm)</label><input id="ch" type="number" min="50" max="1000"></div></div>
+    <div class="row"><div><label>Material usado</label><select id="material"><option>PLA</option><option>PETG</option><option>TPU</option></select></div>
+  <div><label>Bico (mm)</label><select id="nozzle"><option>0.4</option></select><div class="note">Por enquanto só bico de 0,4 mm.</div></div></div>
   <div class="row"><div><label>Temperatura do bico (°C)</label><input id="nt" type="number" min="150" max="300"></div>
   <div><label>Temperatura da mesa (°C)</label><input id="bt" type="number" min="0" max="120"></div></div>
   <div class="note" id="tnote"></div>
@@ -75,9 +111,40 @@ footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-s
   <div class="card"><h2>Perfil recomendado</h2><p class="sub" id="ptxt"></p>
     <div class="kv" id="pkv"></div><ul class="why" id="pwhy"></ul>
     <button class="ghost" id="btnBack3">← Mudar respostas</button></div>
-  <div class="card"><h2>Escolha o modelo</h2><p class="sub">Abra um arquivo 3MF ou STL do seu computador. Ele é processado aqui no navegador e não é enviado para nenhum servidor.</p>
-    <button id="pickFile">⬆ Abrir arquivo (.3mf / .stl)</button> <span class="note" id="fname"></span>
-    <input id="file" type="file" accept=".3mf,.stl" style="display:none">
+  <div class="card"><h2>Perfil de configuração</h2><p class="sub">Ajuste os valores, ou carregue um perfil pronto ou um que você salvou.</p>
+    <div class="row"><div><label>Carregar perfil</label><select id="profSel"></select></div>
+    <div><label>Salvar o perfil atual como</label><div style="display:flex;gap:8px"><input id="profName" placeholder="Ex.: Miniaturas rápidas"><button class="ghost" id="profSave">Salvar</button></div></div></div>
+    <div class="note" id="profMsg"></div>
+    <div class="row4">
+      <div><label>Altura de camada (mm)</label><select id="f_layer"><option>0.08</option><option>0.12</option><option>0.16</option><option>0.2</option><option>0.24</option><option>0.28</option></select></div>
+      <div><label>Paredes</label><input id="f_walls" type="number" min="1" max="8"></div>
+      <div><label>Preenchimento (%)</label><input id="f_infill" type="number" min="0" max="100"></div>
+      <div><label>Camadas topo</label><input id="f_top" type="number" min="1" max="12"></div>
+      <div><label>Camadas base</label><input id="f_bottom" type="number" min="1" max="12"></div>
+      <div><label>Parede externa (mm/s)</label><input id="f_outer" type="number" min="10" max="300"></div>
+      <div><label>Parede interna (mm/s)</label><input id="f_inner" type="number" min="10" max="300"></div>
+      <div><label>Preench. (mm/s)</label><input id="f_ispeed" type="number" min="10" max="300"></div>
+    </div>
+    <details class="adv" id="advBox"><summary>Configurações extras <span class="badge" id="advBadge">Premium</span></summary>
+      <div id="advLock" class="lock hide"><b>Recurso do plano Premium.</b> Padrão de preenchimento, retração, ventilador, adesão, velocidade de deslocamento, fluxo e ajustes finos de suporte. <div style="margin-top:10px"><button id="advUp">Ver planos</button></div></div>
+      <div id="advFields" class="row4">
+        <div><label>Padrão de preenchimento</label><select id="x_pattern"><option value="">Grade (padrão)</option><option value="lines">Linhas</option><option value="triangles">Triângulos</option><option value="cubic">Cúbico</option><option value="gyroid">Giroide</option></select></div>
+        <div><label>Velocidade de deslocamento</label><input id="x_travel" type="number" min="20" max="500" placeholder="150"></div>
+        <div><label>1ª camada (mm/s)</label><input id="x_first" type="number" min="5" max="100" placeholder="25"></div>
+        <div><label>Retração (mm)</label><input id="x_retract" type="number" step="0.1" min="0" max="10" placeholder="0.8"></div>
+        <div><label>Vel. retração (mm/s)</label><input id="x_rspeed" type="number" min="5" max="100" placeholder="30"></div>
+        <div><label>Ventilador (%)</label><input id="x_fan" type="number" min="0" max="100" placeholder="100"></div>
+        <div><label>Fluxo (%)</label><input id="x_flow" type="number" min="80" max="120" placeholder="100"></div>
+        <div><label>Adesão à mesa</label><select id="x_adh"><option value="">Automática</option><option value="skirt">Saia</option><option value="brim">Aba (brim)</option><option value="raft">Jangada (raft)</option><option value="none">Nenhuma</option></select></div>
+        <div><label>Ângulo do suporte (°)</label><input id="x_sang" type="number" min="20" max="80" placeholder="45"></div>
+        <div><label>Densidade do suporte normal (%)</label><input id="x_sdens" type="number" min="5" max="50" placeholder="15"></div>
+        <div><label>Folga Z do suporte (mm)</label><input id="x_sz" type="number" step="0.05" min="0.1" max="0.6" placeholder="0.2"></div>
+      </div>
+    </details>
+  </div>
+  <div class="card"><h2>Escolha o modelo</h2><p class="sub">Abra um STL, um 3MF ou um ZIP com vários deles, do seu computador ou celular. Ele é processado aqui no navegador e não é enviado para nenhum servidor.</p>
+    <button id="pickFile">⬆ Abrir arquivo (.stl / .3mf / .zip)</button> <span class="note" id="fname"></span>
+    <input id="file" type="file" accept=".3mf,.stl,.zip" style="display:none">
     <div id="plateRow" class="hide"><label>Mesa</label><select id="plate"></select></div>
     <div class="note" id="orig"></div>
     <div id="actions" class="hide">
@@ -85,11 +152,23 @@ footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-s
       <select id="suptype"><option value="tree">Árvore — menos material, sai mais fácil (recomendado)</option><option value="normal">Normal — mais firme, gasta mais</option><option value="none">Sem suporte</option></select>
       <div style="margin-top:10px"><button class="ghost" id="btnAn">Analisar suportes e posição</button></div>
       <div id="analysis"></div>
-      <div class="bar"><span></span><button id="btnSlice">Fatiar com este perfil</button></div>
+      <div class="bar"><span class="quota" id="quotaLine"></span><button id="btnSlice">Fatiar com este perfil</button></div>
     </div>
     <div id="result"></div></div>
 </section>
 </main>
 <footer>PrintOS usa o <a href="https://github.com/Ultimaker/CuraEngine">CuraEngine</a> (AGPL-3.0) compilado para WebAssembly via <a href="https://github.com/Cloud-CNC/cura-wasm">cura-wasm</a>. Código-fonte deste site: <a id="src" href="https://github.com/Sky0ver21/printos-web">repositório no GitHub</a>. Os tempos e pesos são estimativas do fatiador; confira o G-code antes de imprimir.</footer>
+<div id="mAuth" class="modal hide"><div class="mbox sm"><button class="mx" data-close>×</button>
+  <h2 id="authTitle">Entrar</h2><p class="sub">Sua conta fica salva só neste navegador (versão de demonstração).</p>
+  <div class="tabs"><button id="tabIn" class="on">Entrar</button><button id="tabUp">Criar conta</button></div>
+  <div id="rowName"><label>Nome</label><input id="aName" autocomplete="name"></div>
+  <label>E-mail</label><input id="aEmail" type="email" autocomplete="email">
+  <label>Senha</label><input id="aPass" type="password" autocomplete="current-password">
+  <div id="aMsg" class="res err hide" style="margin-top:12px"></div>
+  <div class="bar"><span></span><button id="aGo">Entrar</button></div></div></div>
+<div id="mPlans" class="modal hide"><div class="mbox"><button class="mx" data-close>×</button>
+  <h2>Planos</h2><p class="sub" id="plansMsg">Escolha o plano. <b>Demonstração:</b> o pagamento é simulado, nenhuma cobrança real é feita.</p>
+  <div class="plans" id="plansGrid"></div></div></div>
+<div id="mAcct" class="modal hide"><div class="mbox sm"><button class="mx" data-close>×</button><div id="acctBody"></div></div></div>
 <script src="app.js"></script>
 </body></html>

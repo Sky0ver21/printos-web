@@ -21,46 +21,19 @@ export function recommend(a) {
   return {layer, walls, infill, outer: sp[0], inner: sp[1], infillSpeed: sp[2], top: layer <= 0.12 ? 5 : 4, bottom: 4, why};
 }
 
-const START = `M220 S100 ;Reset Feedrate
-M221 S100 ;Reset Flowrate
-M140 S{BED} ;Set final bed temp
-G28 ;Home
-G92 E0 ;Reset Extruder
-G1 Z2.0 F3000 ;Move Z Axis up
-M104 S{NOZ} ;Set final nozzle temp
-G1 X-2.1 Y20 Z0.28 F5000.0 ;Move to start position
-M190 S{BED} ;Wait for bed temp to stabilize
-M109 S{NOZ} ;Wait for nozzle temp to stabilize
-G1 X-2.1 Y145.0 Z0.28 F1500.0 E15 ;Draw the first line
-G1 X-2.4 Y145.0 Z0.28 F5000.0 ;Move to side a little
-G1 X-2.4 Y20 Z0.28 F1500.0 E30 ;Draw the second line
-G92 E0 ;Reset Extruder
-G1 E-1.0000 F1800 ;Retract a bit
-G1 Z2.0 F3000 ;Move Z Axis up
-G1 E0.0000 F1800`;
-const END = `G91 ;Relative positionning
-G1 E-2 F2700 ;Retract a bit
-G1 E-2 Z0.2 F2400 ;Retract and raise Z
-G1 X5 Y5 F3000 ;Wipe out
-G1 Z10 ;Raise Z more
-G90 ;Absolute positionning
-G1 X0 Y220 ;Present print
-M106 S0 ;Turn-off fan
-M104 S0 ;Turn-off hotend
-M140 S0 ;Turn-off bed
-M84 X Y E ;Disable all steppers but Z`;
+import {gcodeBounds} from './machines.js';
 
 const GLOBAL = new Set(['machine_width', 'machine_depth', 'machine_height', 'layer_height', 'layer_height_0', 'adhesion_type',
   'machine_start_gcode', 'machine_end_gcode', 'machine_heated_bed']);
 
-// settings: {nozzle, bed}; rec: recommend(); opts: {supports, brim}
-export function curaOverrides(settings, rec, opts) {
-  const lw = 0.4;
+// settings: {nozzle, bed}; rec: recommend(); opts: {support, brim}; machine: item de MACHINES; extras: ajustes avancados (Premium)
+export function curaOverrides(settings, rec, opts, machine, extras) {
+  const lw = 0.4, gb = gcodeBounds(machine, settings.nozzle, settings.bed);
   const o = {
     layer_height: rec.layer, layer_height_0: 0.2,
-    machine_width: 220, machine_depth: 220, machine_height: 250,
-    machine_start_gcode: START.replaceAll('{BED}', Math.round(settings.bed)).replaceAll('{NOZ}', Math.round(settings.nozzle)),
-    machine_end_gcode: END,
+    machine_width: machine.w, machine_depth: machine.d, machine_height: machine.h,
+    machine_start_gcode: gb.start,
+    machine_end_gcode: gb.end,
     wall_line_count: rec.walls, top_layers: rec.top, bottom_layers: rec.bottom,
     infill_sparse_density: rec.infill, infill_pattern: 'grid', infill_line_distance: +(lw * 100 / rec.infill * 2).toFixed(2),
     speed_wall_0: rec.outer, speed_wall_x: rec.inner, speed_infill: rec.infillSpeed, speed_print: rec.inner,
@@ -82,5 +55,19 @@ export function curaOverrides(settings, rec, opts) {
     support_structure: 'normal', support_angle: 45, support_type: 'everywhere', support_pattern: 'zigzag', support_line_distance: 2.7, support_infill_rate: 15,
     support_xy_distance: 0.8, support_z_distance: 0.2
   });
+  if (extras) {   // configuracoes extras (Premium); so aplica o que foi preenchido
+    const E = extras, set = (k, v) => { if (v !== undefined && v !== '' && v !== null && !Number.isNaN(v)) o[k] = v; };
+    set('infill_pattern', E.pattern);
+    if (E.pattern && E.pattern !== 'grid') delete o.infill_line_distance, o.infill_line_distance = +(lw * 100 / rec.infill * ({grid: 2, lines: 1, triangles: 3, cubic: 3, gyroid: 2}[E.pattern] || 2)).toFixed(2);
+    set('speed_travel', E.travel); set('speed_layer_0', E.firstSpeed);
+    if (E.retract !== undefined && E.retract !== '') { o.retraction_enable = +E.retract > 0; set('retraction_amount', +E.retract); }
+    set('retraction_retract_speed', E.retractSpeed); set('retraction_prime_speed', E.retractSpeed);
+    if (E.fan !== undefined && E.fan !== '') { o.cool_fan_enabled = +E.fan > 0; set('cool_fan_speed', +E.fan); }
+    set('material_flow', E.flow);
+    set('adhesion_type', E.adhesion);
+    if (E.adhesion === 'brim') o.brim_line_count = o.brim_line_count || 10;
+    if (o.support_enable && opts.support === 'normal') { set('support_angle', E.supportAngle); if (E.supportDensity) { o.support_infill_rate = +E.supportDensity; o.support_line_distance = +(lw * 100 / E.supportDensity).toFixed(2); } }
+    if (o.support_enable) { set('support_angle', E.supportAngle); set('support_z_distance', E.supportZ); }
+  }
   return Object.entries(o).map(([key, value]) => ({scope: GLOBAL.has(key) ? 'g' : 'e0', key, value}));
 }
