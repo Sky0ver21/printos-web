@@ -2,9 +2,9 @@ import {CuraWASM} from 'cura-wasm';
 import {resolveDefinition} from 'cura-wasm-definitions';
 import {openModel, listPlates, getTriangles, toStl} from './mesh.js';
 import {analyze, contactArea} from './orient.js';
-import {recommend, curaOverrides, MATERIALS} from './profile.js';
+import {recommend, curaOverrides, MATERIALS, SUPPORT_DEFAULTS} from './profile.js';
 import {parseGcode} from './gcode.js';
-import {createViewer, LEGEND} from './viewer.js';
+import {createViewer, LEGEND, FILAMENT_COLORS} from './viewer.js';
 import {DEFAULT_QUOTE, calcQuote, quoteText, brl} from './quote.js';
 import {MACHINES, machineById, idealName} from './machines.js';
 import * as A from './account.js';
@@ -23,7 +23,7 @@ const mname = m => m.custom ? m.name : m.brand + ' ' + m.name;
 const resolve = m => m.custom ? {...m, w: +S.cw || 220, d: +S.cd || 220, h: +S.ch || 250} : m;
 const getMachines = () => S.machines.map(id => resolve(machineById(id)));
 
-let ans = {}, rec = null, model = null, plates = [], trisCache = new Map(), CAND = [], selRot = null, viewer = null, jobs = [], cur = -1;
+let viewMode = 'model', viewColor = FILAMENT_COLORS[0][1], ans = {}, rec = null, model = null, plates = [], trisCache = new Map(), CAND = [], selRot = null, viewer = null, jobs = [], cur = -1;
 
 function show(n) { [1, 2, 3].forEach(i => { $('p' + i).classList.toggle('hide', i !== n); $('s' + i).classList.toggle('on', i === n); }); }
 const modal = (id, on) => $(id).classList.toggle('hide', !on);
@@ -109,7 +109,7 @@ $('machGrid').querySelectorAll('input').forEach(cb => cb.onchange = () => {
 function renderMachine() {
   const ms = getMachines();
   $('machInfo').innerHTML = ms.map(m => `<span><b>${mname(m)}</b> · mesa ${m.w}×${m.d}×${m.h} mm · bico até ${m.nozMax}°C${m.tested ? ' · <span style="color:var(--ok)">✓ verificado</span>' : ''}</span>`).join('');
-  $('machNote').textContent = ms.filter(m => m.note).map(m => m.name + ': ' + m.note).join(' ') + (ms.some(m => !m.tested && !m.custom) ? ' Confira as medidas e o G-code inicial com a sua máquina antes da primeira impressão.' : '');
+  $('machNote').textContent = ms.filter(m => m.note).map(m => m.name + ': ' + m.note).join(' ') + (ms.some(m => m.bambu) ? ' Bambu Lab: o PrintOS gera G-code simples, sem a calibração de fluxo, a limpeza de bico nem o AMS do Bambu Studio. Para usar tudo isso, exporte o 3MF orientado e abra no Bambu Studio.' : '') + (ms.some(m => !m.tested && !m.custom) ? ' Confira as medidas e o G-code inicial com a sua máquina antes da primeira impressão.' : '');
   $('customRow').classList.toggle('hide', !ms.some(m => m.custom));
 }
 $('cw').value = S.cw; $('cd').value = S.cd; $('ch').value = S.ch;
@@ -130,7 +130,7 @@ document.querySelectorAll('.opts').forEach(g => g.querySelectorAll('.opt').forEa
   const v = o.dataset.v; ans[g.dataset.k] = v === 'true' ? true : v === 'false' ? false : v;
   $('btnRec').disabled = !['finish', 'pretty', 'speed', 'strong', 'support'].every(k => k in ans);
 }));
-$('btnRec').onclick = () => { rec = recommend(ans); $('suptype').value = ans.support; fillFields(); renderRec(); show(3); };
+$('btnRec').onclick = () => { rec = recommend(ans); $('suptype').value = ans.support; syncSup(); fillFields(); renderRec(); show(3); };
 $('btnBack3').onclick = () => show(2);
 
 /* =================== perfil: campos, presets, perfis salvos, extras =================== */
@@ -153,23 +153,34 @@ function loadProfiles() {
   $('profSel').innerHTML = '<option value="">— escolher —</option><optgroup label="Prontos">' + Object.entries(PRESETS).map(([id, p]) => `<option value="p:${id}">${p[0]}</option>`).join('') + '</optgroup>' +
     (userProfiles.length ? '<optgroup label="Meus perfis">' + userProfiles.map((p, i) => `<option value="u:${i}">${esc(p.name)}</option>`).join('') + '</optgroup>' : '');
 }
-const EXTRA_IDS = {pattern: 'x_pattern', travel: 'x_travel', firstSpeed: 'x_first', retract: 'x_retract', retractSpeed: 'x_rspeed', fan: 'x_fan', flow: 'x_flow', adhesion: 'x_adh', supportAngle: 'x_sang', supportDensity: 'x_sdens', supportZ: 'x_sz'};
+const EXTRA_IDS = {pattern: 'x_pattern', travel: 'x_travel', firstSpeed: 'x_first', retract: 'x_retract', retractSpeed: 'x_rspeed', fan: 'x_fan', flow: 'x_flow', adhesion: 'x_adh'};
 function readExtras() { const E = {}; for (const [k, id] of Object.entries(EXTRA_IDS)) { const v = $(id).value; if (v !== '') E[k] = $(id).tagName === 'SELECT' ? v : +v; } return E; }
 function writeExtras(E) { for (const [k, id] of Object.entries(EXTRA_IDS)) $(id).value = E && E[k] !== undefined ? E[k] : ''; }
 $('profSel').onchange = () => {
   const v = $('profSel').value; if (!v) return;
   if (!rec) rec = recommend({finish: false, pretty: false, speed: 'normal', strong: false, support: 'tree'});
-  if (v[0] === 'p') { const r = recommend(PRESETS[v.slice(2)][1]); Object.assign(rec, {layer: r.layer, walls: r.walls, infill: r.infill, top: r.top, bottom: r.bottom, outer: r.outer, inner: r.inner, infillSpeed: r.infillSpeed, why: r.why}); writeExtras(null); $('suptype').value = PRESETS[v.slice(2)][1].support; }
-  else { const p = userProfiles[+v.slice(2)]; Object.assign(rec, {layer: p.layer, walls: p.walls, infill: p.infill, top: p.top, bottom: p.bottom, outer: p.outer, inner: p.inner, infillSpeed: p.infillSpeed, why: ['Perfil salvo: ' + p.name]}); writeExtras(p.extras); $('suptype').value = p.support || 'tree'; }
+  if (v[0] === 'p') { const r = recommend(PRESETS[v.slice(2)][1]); Object.assign(rec, {layer: r.layer, walls: r.walls, infill: r.infill, top: r.top, bottom: r.bottom, outer: r.outer, inner: r.inner, infillSpeed: r.infillSpeed, why: r.why}); writeExtras(null); $('suptype').value = PRESETS[v.slice(2)][1].support; writeSup(null); }
+  else { const p = userProfiles[+v.slice(2)]; Object.assign(rec, {layer: p.layer, walls: p.walls, infill: p.infill, top: p.top, bottom: p.bottom, outer: p.outer, inner: p.inner, infillSpeed: p.infillSpeed, why: ['Perfil salvo: ' + p.name]}); writeExtras(p.extras); $('suptype').value = p.support || 'tree'; writeSup(p.sup); }
   fillFields(); renderRec(); $('profMsg').textContent = 'Perfil carregado.';
 };
 $('profSave').onclick = () => {
   if (!A.status()) { openAuth('up', () => $('profSave').click()); return; }
   const name = $('profName').value.trim(); if (!name) { $('profMsg').textContent = 'Dê um nome ao perfil.'; return; }
   if (!rec) { $('profMsg').textContent = 'Responda as perguntas primeiro.'; return; }
-  const p = {name, layer: rec.layer, walls: rec.walls, infill: rec.infill, top: rec.top, bottom: rec.bottom, outer: rec.outer, inner: rec.inner, infillSpeed: rec.infillSpeed, support: $('suptype').value, extras: A.status().plan.extras ? readExtras() : {}};
+  const p = {name, layer: rec.layer, walls: rec.walls, infill: rec.infill, top: rec.top, bottom: rec.bottom, outer: rec.outer, inner: rec.inner, infillSpeed: rec.infillSpeed, support: $('suptype').value, sup: readSup(), extras: A.status().plan.extras ? readExtras() : {}};
   const list = A.getProfiles().filter(x => x.name !== name); list.push(p); A.setProfiles(list); loadProfiles(); $('profName').value = ''; $('profMsg').textContent = 'Perfil "' + name + '" salvo na sua conta.';
 };
+/* ---- suporte personalizavel ---- */
+const SUP_IDS = {where: 's_where', angle: 's_angle', xy: 's_xy', z: 's_z', density: 's_density', pattern: 's_pattern', treeAngle: 's_tangle', treeDia: 's_tdia', treeDist: 's_tdist'};
+function readSup() { const c = {}; for (const [k, id] of Object.entries(SUP_IDS)) { const v = $(id).value; if (v !== '') c[k] = ['where', 'pattern'].includes(k) ? v : +v; } c.roof = $('s_roof').value === '1'; return c; }
+function writeSup(c) { c = Object.assign({}, SUPPORT_DEFAULTS, c || {}); for (const [k, id] of Object.entries(SUP_IDS)) $(id).value = c[k]; $('s_roof').value = c.roof ? '1' : '0'; syncSup(); }
+function syncSup() {
+  const t = $('suptype').value;
+  $('supNormal').classList.toggle('hide', t !== 'normal'); $('supTree').classList.toggle('hide', t !== 'tree');
+  ['s_where', 's_angle', 's_xy', 's_z', 's_roof'].forEach(id => { $(id).disabled = t === 'none'; });
+  $('supHint').textContent = {tree: 'Árvore: galhos finos que só tocam a peça onde precisa. Gasta menos material e sai mais fácil, mas pode ser menos estável em balanços muito grandes.', normal: 'Normal: colunas firmes sob os balanços. Mais estável, gasta mais e deixa mais marcas.', none: 'Sem suporte: balanços podem cair ou falhar.'}[t];
+}
+$('suptype').onchange = syncSup;
 function renderGates() {
   const st = A.status(), ok = !!(st && st.plan.extras);
   $('advLock').classList.toggle('hide', ok); $('advFields').classList.toggle('hide', !ok); $('advBadge').classList.toggle('hide', ok);
@@ -182,7 +193,7 @@ $('pickFile').onclick = () => $('file').click();
 const plateNum = () => $('plate').value === 'all' ? (plates[0] && plates[0].n) : +$('plate').value;
 $('file').onchange = async () => {
   const f = $('file').files[0]; if (!f) return;
-  $('fname').textContent = 'Lendo ' + f.name + '...'; $('analysis').innerHTML = ''; $('result').innerHTML = ''; selRot = null; CAND = []; trisCache = new Map(); jobs = []; cur = -1;
+  $('fname').textContent = 'Lendo ' + f.name + '...'; $('analysis').innerHTML = ''; $('result').innerHTML = ''; selRot = null; CAND = []; trisCache = new Map(); jobs = []; cur = -1; closeBed();
   if (viewer) { viewer.dispose(); viewer = null; }
   try {
     model = await openModel(f); plates = await listPlates(model);
@@ -217,6 +228,47 @@ $('btnAn').onclick = async () => {
     $('analysis').querySelectorAll('.zl').forEach(a => a.onclick = e => { e.preventDefault(); if (viewer) { viewer.setLayer(+a.dataset.l); $('lay').value = a.dataset.l; $('laylbl').textContent = 'Camada ' + a.dataset.l + ' / ' + viewer.layers; $('cv').scrollIntoView({behavior: 'smooth', block: 'center'}); } });
   } catch (e) { $('analysis').innerHTML = '<div class="res err">' + esc(e.message) + '</div>'; }
   $('btnAn').disabled = false;
+};
+
+/* =================== ver a mesa de impressao (antes de fatiar) =================== */
+let bedView = null;
+function closeBed() { if (bedView) { bedView.dispose(); bedView = null; } $('bedBox').classList.add('hide'); $('bedBox').innerHTML = ''; }
+$('btnBed').onclick = async () => {
+  if (!model) return;
+  closeBed(); const box = $('bedBox'); box.classList.remove('hide');
+  const ms = getMachines();
+  box.innerHTML = `<div class="res" style="padding:12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Mesa de impressão</b><select id="bedSel" style="width:auto;max-width:100%">${ms.map((m, i) => `<option value="${i}">${esc(mname(m))} — ${m.w}×${m.d} mm</option>`).join('')}</select><button class="ghost" id="bedClose" style="padding:6px 12px">Fechar</button></div>
+    <canvas id="bedCv" style="width:100%;height:380px;border-radius:8px;background:#0b0e14;touch-action:none;display:block;margin-top:10px"></canvas>
+    <div class="vbtns"><button class="ghost" data-bv="bed">Mesa inteira</button><button class="ghost" data-bv="top">De cima</button><button class="ghost" data-bv="home">Peças</button></div>
+    <div class="note" id="bedInfo">Montando a mesa...</div></div>`;
+  $('bedClose').onclick = closeBed;
+  const draw = async () => {
+    if (bedView) { bedView.dispose(); bedView = null; const c = $('bedCv'), n = c.cloneNode(false); c.replaceWith(n); }
+    const m = ms[+$('bedSel').value], list = $('plate').value === 'all' ? plates.map(p => p.n) : [plateNum()];
+    const items = [];
+    for (const n of list) { const T = await loadTris(n), {buf, size} = toStl(T, list.length === 1 ? selRot : null); items.push({name: (plates.find(p => p.n === n) || {}).name || String(n), tris: X.stlToTriangles(buf), size}); }
+    items.sort((a, b) => b.size[1] - a.size[1]);
+    const single = items.length === 1;
+    const gap = 6, mar = 4; let x = mar, y = mar, rowH = 0, offX = m.w + 14, offY = 0; const parts = [], notes = []; let ok = 0;
+    for (const it of items) {
+      const [w, d, h] = it.size; let px, py, bad = false;
+      if (w > m.w - 2 * mar || d > m.d - 2 * mar || h > m.h) { bad = true; px = m.w / 2; py = m.d / 2; notes.push(`${it.name}: ${w.toFixed(0)}×${d.toFixed(0)}×${h.toFixed(0)} mm é maior que a mesa/altura`); }
+      else {
+        if (single) { px = m.w / 2; py = m.d / 2; } else {
+        if (x + w > m.w - mar) { x = mar; y += rowH + gap; rowH = 0; }
+        if (y + d > m.d - mar) { bad = true; px = offX + w / 2; py = offY + d / 2; offY += d + gap; notes.push(`${it.name}: não cabe junto das outras (precisa de outra mesa)`); }
+        else { px = x + w / 2; py = y + d / 2; x += w + gap; rowH = Math.max(rowH, d); }
+        }
+      }
+      if (!bad) ok++;
+      const t = it.tris; for (let i = 0; i < t.length; i += 3) { t[i] += px; t[i + 1] += py; }
+      parts.push({tris: t, bad});
+    }
+    bedView = createViewer($('bedCv'), null, {bed: [m.w, m.d], parts, layerH: 0.2, startView: 'bed', onInfo: () => {}});
+    $('bedInfo').innerHTML = `<b>${ok} de ${items.length}</b> peça(s) cabem na mesa ${m.w}×${m.d}×${m.h} mm da ${esc(mname(m))}. ${notes.length ? '<span style="color:var(--bad)">' + notes.map(esc).join('; ') + '.</span>' : 'Tudo cabe.'}${items.length > 1 ? ' A organização é só uma prévia: cada peça é fatiada separadamente.' : ''}`;
+    document.querySelectorAll('#bedBox [data-bv]').forEach(b => b.onclick = () => bedView && bedView.setView(b.dataset.bv));
+  };
+  $('bedSel').onchange = draw; await draw();
 };
 
 /* =================== resultados: um cartao por impressora/peca =================== */
@@ -260,9 +312,11 @@ function renderExport() {
   box.innerHTML = `<h3 style="margin:0 0 4px;font-size:16px">Salvar e enviar — ${esc(j.mach.name)} <span class="badge ok">Premium</span></h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
       <button id="exIdeal">📱 Salvar no celular — formato ideal (${esc(j.fname)}.gcode)</button>
+      ${j.mach.bambu ? '<button id="exBambu">Abrir no Bambu Studio (3MF orientado)</button>' : ''}
       ${jobs.filter(x => x.ok).length > 1 ? '<button class="ghost" id="exAll">⬇ Todos os resultados (.zip)</button>' : ''}
       <button class="ghost" id="exShare">Compartilhar…</button>
       ${X.canSavePicker() ? '<button class="ghost" id="exPick">Salvar em pasta / cartão SD…</button>' : ''}</div>
+    ${j.mach.bambu ? '<div class="res sus" style="margin:10px 0 0"><b>Bambu Lab:</b> o G-code do PrintOS é simples (sem calibração de fluxo, limpeza de bico, nivelamento nem AMS). Para imprimir com tudo isso, baixe o <b>3MF orientado</b> e abra no Bambu Studio, que fatia com o perfil oficial. O .gcode pode ser copiado no cartão SD, mas confira se o seu firmware o aceita.</div>' : ''}
     <div class="note">Formato ideal: G-code (.gcode) com nome curto, sem acentos nem espaços${['ender3', 'ender5', 'cr10', 'i3mega'].includes(j.mach.id) ? ' (8 caracteres, porque o firmware dessa máquina é antigo)' : ''}. No celular o arquivo vai para a pasta <b>Downloads</b>; de lá, copie para o cartão SD ou abra no app da sua impressora.</div>
     <details class="adv"><summary>Outros formatos</summary><div class="fmts">${X.FORMATS.filter(f => f.id !== 'gcode').map(f => `<button data-fmt="${f.id}">⬇ ${f.label}<small>${f.note}</small></button>`).join('')}</div></details>
     <details class="adv"><summary>Enviar direto para a impressora (rede local)</summary>
@@ -275,6 +329,7 @@ function renderExport() {
     <div class="note" id="exMsg"></div>`;
   $('sdType').value = cfg.type || 'octo'; $('sdUrl').value = cfg.url || ''; $('sdKey').value = cfg.key || '';
   const msg = t => { $('exMsg').textContent = t; };
+  if ($('exBambu')) $('exBambu').onclick = async () => { try { const f = await X.buildFile('3mf', ctx); X.download(f.blob, f.filename); msg('Baixado: ' + f.filename + '. Abra no Bambu Studio.'); window.__exported = (window.__exported || []).concat([f.filename + ':' + f.blob.size]); } catch (e) { msg('Erro: ' + e.message); } };
   $('exIdeal').onclick = () => quickSave(cur).catch(e => msg('Erro: ' + e.message));
   if ($('exAll')) $('exAll').onclick = async () => { try { const f = await X.buildAll(jobs.filter(x => x.ok).map(x => ({folder: x.mach.id, ...ctxOf(x)}))); X.download(f.blob, f.filename); msg('Baixado: ' + f.filename); } catch (e) { msg('Erro: ' + e.message); } };
   box.querySelectorAll('[data-fmt]').forEach(b => b.onclick = async () => { try { const f = await X.buildFile(b.dataset.fmt, ctx); X.download(f.blob, f.filename); msg('Baixado: ' + f.filename); window.__exported = (window.__exported || []).concat([f.filename + ':' + f.blob.size]); } catch (e) { msg('Erro: ' + e.message); } });
@@ -304,11 +359,13 @@ function selectJob(i) {
         <div id="qres"></div></div>
       <div class="res" style="padding:10px"><canvas id="cv" style="width:100%;height:460px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas>
       <div style="display:flex;gap:12px;align-items:center;margin-top:10px"><small id="laylbl" style="color:var(--mut);min-width:110px"></small><input id="lay" type="range" min="1" value="1" style="flex:1;padding:0"></div>
-      <div class="vbtns"><button class="ghost" data-v="home">Vista 3D</button><button class="ghost" data-v="top">De cima</button><button class="ghost" data-v="side">De lado</button></div>
+      <div class="vbtns" id="modeBtns"><button data-mode="model">Peça final</button><button class="ghost" data-mode="layers">Camadas (G-code)</button><span id="supTog" style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-left:6px"><input type="checkbox" id="showSup" checked style="width:auto"> suportes</span></div>
+      <div class="vbtns"><button class="ghost" data-v="home">Vista 3D</button><button class="ghost" data-v="top">De cima</button><button class="ghost" data-v="side">De lado</button><button class="ghost" data-v="bed">Mesa inteira</button></div>
+      <div class="swatches" id="swatches"></div>
       <div class="note" id="vinfo"></div>
-      <h3 style="margin:16px 0 0;font-size:15px">Legenda — o que cada cor significa</h3>
+      <div id="legendBox"><h3 style="margin:16px 0 0;font-size:15px">Legenda — o que cada cor significa</h3>
       <div class="note">Clique para mostrar ou esconder cada parte. A porcentagem é a parte do trajeto de extrusão de cada tipo.</div>
-      <div class="legend" id="legend"></div></div>`;
+      <div class="legend" id="legend"></div></div></div>`;
   renderExport();
   const Q = Object.assign({}, DEFAULT_QUOTE, S.quote || {});
   const renderQuote = () => {
@@ -320,11 +377,18 @@ function selectJob(i) {
   };
   document.querySelectorAll('#quote [data-q]').forEach(inp => { inp.value = Q[inp.dataset.q]; inp.oninput = () => { Q[inp.dataset.q] = inp.value === '' ? 0 : +inp.value; S.quote = Q; saveS(); renderQuote(); }; });
   renderQuote();
-  viewer = createViewer($('cv'), data, {layerH: j.layer, bed: [j.mach.w, j.mach.d], onInfo: m => { $('vinfo').textContent = m; }});
+  const tris = X.stlToTriangles(j.stl); for (let i = 0; i < tris.length; i += 3) { tris[i] += j.mach.w / 2; tris[i + 1] += j.mach.d / 2; }
+  viewer = createViewer($('cv'), data, {layerH: j.layer, bed: [j.mach.w, j.mach.d], parts: [{tris}], color: viewColor, onInfo: m => { $('vinfo').textContent = m; }});
   if (viewer) {
     const sl = $('lay'); sl.max = viewer.layers; sl.value = viewer.layers; $('laylbl').textContent = 'Camada ' + viewer.layers + ' / ' + viewer.layers;
     sl.oninput = () => { viewer.setLayer(+sl.value); $('laylbl').textContent = 'Camada ' + sl.value + ' / ' + viewer.layers; };
-    document.querySelectorAll('.vbtns button').forEach(bt => bt.onclick = () => viewer.setView(bt.dataset.v));
+    document.querySelectorAll('.vbtns [data-v]').forEach(bt => bt.onclick = () => viewer.setView(bt.dataset.v));
+    const setMode = m => { viewer.setMode(m); viewMode = m; document.querySelectorAll('#modeBtns [data-mode]').forEach(b => b.classList.toggle('ghost', b.dataset.mode !== m)); $('legendBox').classList.toggle('hide', m === 'model'); $('supTog').classList.toggle('hide', m !== 'model'); $('swatches').classList.toggle('hide', m !== 'model'); };
+    document.querySelectorAll('#modeBtns [data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+    $('showSup').onchange = () => [4, 5, 6].forEach(k => viewer.setCategory(k, $('showSup').checked));
+    $('swatches').innerHTML = FILAMENT_COLORS.map(([nm, c]) => `<button class="sw" title="${nm}" data-c="${c.join(',')}" style="background:rgb(${c.map(v => Math.round(v * 255)).join(',')})"></button>`).join('');
+    $('swatches').querySelectorAll('.sw').forEach(b => b.onclick = () => { viewColor = b.dataset.c.split(',').map(Number); viewer.setColor(viewColor); });
+    setMode(viewMode);
     $('legend').innerHTML = LEGEND.map((c, k) => {
       const pct = viewer.stats[k]; if (pct < 0.05) return '';
       const hex = '#' + c.color.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
@@ -360,7 +424,7 @@ $('btnSlice').onclick = async () => {
         const {buf, size} = toStl(T, rot);
         if (size[0] > mach.w - 2 || size[1] > mach.d - 2 || size[2] > mach.h) throw new Error(`A peça (${size.map(v => v.toFixed(0)).join('×')} mm) não cabe na ${mach.name} (${mach.w}×${mach.d}×${mach.h} mm). Escolha outra posição ou outra impressora.`);
         const brim = contactArea(T, rot) < 100;
-        const ov = curaOverrides(S, rec, {support, brim}, mach, extras);
+        const ov = curaOverrides(S, rec, {support, brim, sup: readSup()}, mach, extras);
         const slicer = new CuraWASM({definition: resolveDefinition('creality_ender3'), overrides: ov, transfer: false, verbose: false});
         slicer.on('progress', p => { $('prog').textContent = 'Fatiando ' + label + ' — ' + p + '%'; $('pbar').style.width = p + '%'; });
         const t0 = performance.now();
@@ -377,7 +441,7 @@ $('btnSlice').onclick = async () => {
         const summary = `PrintOS — resumo\nPeça: ${base}\nImpressora: ${mach.brand} ${mach.name} (${mach.w}x${mach.d}x${mach.h} mm)\nMaterial: ${S.material}  bico ${S.nozzle} C  mesa ${S.bed} C\nCamada ${rec.layer} mm, ${rec.walls} paredes, ${rec.infill}% preenchimento\nSuporte: ${support}\nTempo estimado: ${fm(minutes)}\nFilamento: ${grams.toFixed(1)} g\n`;
         Object.assign(job, {ok: true, minutes, grams, supportPct: data.supportPct, g8, stl: buf, base, fname, summary, layer: rec.layer, secs: ((performance.now() - t0) / 1000).toFixed(1), segments: data.n, layers: data.layers.length, noPlaceholder: !/[{]machine_|[{]material_/.test(txt),
           suspect: (minutes / grams) > 18 * (0.2 / rec.layer) * 1.3 * 1.6,
-          config: {machine: mach.id, material: S.material, nozzleC: S.nozzle, bedC: S.bed, profile: {layer: rec.layer, walls: rec.walls, infill: rec.infill, top: rec.top, bottom: rec.bottom, outer: rec.outer, inner: rec.inner, infillSpeed: rec.infillSpeed}, support, extras, engine: 'CuraEngine (WASM)'}});
+          config: {machine: mach.id, material: S.material, nozzleC: S.nozzle, bedC: S.bed, supportConfig: readSup(), profile: {layer: rec.layer, walls: rec.walls, infill: rec.infill, top: rec.top, bottom: rec.bottom, outer: rec.outer, inner: rec.inner, infillSpeed: rec.infillSpeed}, support, extras, engine: 'CuraEngine (WASM)'}});
       } catch (e) { job.error = e && e.message || String(e); window.__err = window.__err || String(e && e.stack || e); }
     }
     const skipped = spec.length - allowed;
@@ -393,6 +457,6 @@ $('btnSlice').onclick = async () => {
   $('btnSlice').disabled = false;
 };
 
-renderAcct(); loadProfiles(); writeExtras(null);
+renderAcct(); loadProfiles(); writeExtras(null); writeSup(null);
 show(S.done ? 2 : 1);
 window.__app = {S, show, A, X, JSZip, get jobs() { return jobs; }, get state() { return {rec, model, plates}; }, setAns(a) { ans = a; }, renderAcct, readExtras};

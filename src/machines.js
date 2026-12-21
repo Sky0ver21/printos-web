@@ -1,6 +1,13 @@
 // Catalogo de impressoras. Medidas de mesa (w x d x h, mm) de especificacao publica: CONFIRA no seu equipamento
 // (ou use "Personalizada"). So a Ender-3 V3 SE foi verificada com o fatiador; as demais usam G-code generico Marlin/Klipper.
 export const MACHINES = [
+  // Bambu Lab primeiro: e a marca mais usada entre makers. G-code generico (ver `bambu`): o PrintOS NAO gera o .gcode.3mf do Bambu Studio.
+  {id: 'bb_a1mini', brand: 'Bambu Lab', name: 'A1 mini', w: 180, d: 180, h: 180, nozMax: 300, bedMax: 80, bambu: true, speedBoost: 2.0},
+  {id: 'bb_a1', brand: 'Bambu Lab', name: 'A1', w: 256, d: 256, h: 256, nozMax: 300, bedMax: 100, bambu: true, speedBoost: 2.0},
+  {id: 'bb_p1p', brand: 'Bambu Lab', name: 'P1P', w: 256, d: 256, h: 256, nozMax: 300, bedMax: 100, bambu: true, speedBoost: 2.0},
+  {id: 'bb_p1s', brand: 'Bambu Lab', name: 'P1S', w: 256, d: 256, h: 256, nozMax: 300, bedMax: 100, bambu: true, speedBoost: 2.0},
+  {id: 'bb_x1c', brand: 'Bambu Lab', name: 'X1 Carbon', w: 256, d: 256, h: 256, nozMax: 300, bedMax: 120, bambu: true, speedBoost: 2.0},
+  {id: 'bb_h2d', brand: 'Bambu Lab', name: 'H2D', w: 325, d: 320, h: 325, nozMax: 350, bedMax: 120, bambu: true, speedBoost: 2.0, note: 'Mesa útil com um só bico.'},
   {id: 'ender3v3se', brand: 'Creality', name: 'Ender-3 V3 SE', w: 220, d: 220, h: 250, nozMax: 260, bedMax: 100, tested: true, note: 'Perfil completo, com o início/fim de G-code da Creality.'},
   {id: 'ender3v3ke', brand: 'Creality', name: 'Ender-3 V3 KE', w: 220, d: 220, h: 240, nozMax: 300, bedMax: 100, note: 'Firmware tipo Klipper. G-code genérico (sem macros próprias).'},
   {id: 'ender3v2', brand: 'Creality', name: 'Ender-3 V2', w: 220, d: 220, h: 250, nozMax: 260, bedMax: 100},
@@ -54,6 +61,38 @@ M84 X Y E ;Disable all steppers but Z`;
 
 export function gcodeBounds(m, nozzle, bed) {
   const r = Math.round;
+  if (m.bambu) {
+    // Marlin-like: serve para imprimir o .gcode puro pelo cartao SD. NAO inclui calibracao de fluxo, limpeza de bico nem AMS do Bambu Studio.
+    const len = Math.min(150, m.w - 40);
+    return {start: `M220 S100 ;Reset Feedrate
+M221 S100 ;Reset Flowrate
+M140 S${r(bed)} ;Set bed temp
+M104 S140 ;Pre-heat nozzle for homing
+G28 ;Home all axes
+M190 S${r(bed)} ;Wait for bed
+M104 S${r(nozzle)} ;Set nozzle temp
+M109 S${r(nozzle)} ;Wait for nozzle
+G90 ;Absolute positioning
+M83 ;Relative extrusion
+G1 Z2 F3000
+G1 X20 Y10 Z0.3 F6000 ;Move to purge line start
+G1 X${20 + len} Y10 Z0.3 F2400 E16 ;Purge line 1
+G1 X${20 + len} Y12 Z0.3 F6000 ;Step over
+G1 X20 Y12 Z0.3 F2400 E16 ;Purge line 2
+G92 E0
+G1 E-0.8 F1800 ;Retract
+G1 Z2 F3000 ;Lift
+M82 ;Absolute extrusion
+G92 E0`, end: `G91 ;Relative positioning
+G1 E-1 F1800 ;Retract
+G1 Z10 F3000 ;Raise Z
+G90 ;Absolute positioning
+G1 X${m.w - 10} Y${m.d - 10} F6000 ;Present print
+M106 S0 ;Fan off
+M104 S0 ;Hotend off
+M140 S0 ;Bed off
+M84 ;Disable steppers`};
+  }
   if (m.id === 'ender3v3se') return {start: V3SE_START.replaceAll('{BED}', r(bed)).replaceAll('{NOZ}', r(nozzle)), end: V3SE_END};
   const len = Math.min(150, m.w - 30);
   const start = `M220 S100 ;Reset Feedrate

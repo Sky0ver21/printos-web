@@ -23,6 +23,7 @@ export function recommend(a) {
 
 import {gcodeBounds} from './machines.js';
 
+export const SUPPORT_DEFAULTS = {where: 'everywhere', angle: 45, density: 15, pattern: 'zigzag', roof: false, xy: 0.8, z: 0.2, treeAngle: 50, treeDia: 2, treeDist: 4};
 const GLOBAL = new Set(['machine_width', 'machine_depth', 'machine_height', 'layer_height', 'layer_height_0', 'adhesion_type',
   'machine_start_gcode', 'machine_end_gcode', 'machine_heated_bed']);
 
@@ -46,15 +47,22 @@ export function curaOverrides(settings, rec, opts, machine, extras) {
     support_enable: opts.support !== 'none'
   };
   if (opts.brim) o.brim_line_count = 10;
-  if (opts.support === 'tree') Object.assign(o, {   // árvore: ~30% menos suporte que o normal (medido no CuraEngine)
-    support_structure: 'tree', support_type: 'everywhere', support_angle: 45, support_tree_angle: 50,
-    support_tree_branch_diameter: 2, support_tree_branch_distance: 4, support_tree_branch_diameter_angle: 7,
-    support_tree_collision_resolution: 0.4, support_xy_distance: 0.8, support_z_distance: 0.2
-  });
-  else if (opts.support === 'normal') Object.assign(o, {
-    support_structure: 'normal', support_angle: 45, support_type: 'everywhere', support_pattern: 'zigzag', support_line_distance: 2.7, support_infill_rate: 15,
-    support_xy_distance: 0.8, support_z_distance: 0.2
-  });
+  // suporte (personalizavel): tipo + onde + angulo + distancias + interface; arvore e normal tem parametros proprios
+  const sc = Object.assign({}, SUPPORT_DEFAULTS, opts.sup || {});
+  if (opts.support !== 'none') {
+    Object.assign(o, {support_type: sc.where, support_angle: sc.angle, support_xy_distance: sc.xy, support_z_distance: sc.z,
+      support_roof_enable: !!sc.roof, support_interface_enable: !!sc.roof});
+    if (opts.support === 'tree') Object.assign(o, {support_structure: 'tree', support_tree_angle: sc.treeAngle, support_tree_branch_diameter: sc.treeDia,
+      support_tree_branch_distance: sc.treeDist, support_tree_branch_diameter_angle: 7, support_tree_collision_resolution: 0.4});
+    else Object.assign(o, {support_structure: 'normal', support_pattern: sc.pattern, support_infill_rate: sc.density,
+      support_line_distance: +(lw * 100 / sc.density * ({grid: 2, triangles: 3}[sc.pattern] || 1)).toFixed(2)});
+  }
+  if (machine.speedBoost) {   // maquinas rapidas (ex.: Bambu): escala as velocidades da receita, com teto
+    const b = machine.speedBoost;
+    Object.assign(o, {speed_wall_0: Math.min(Math.round(rec.outer * b), 150), speed_wall_x: Math.min(Math.round(rec.inner * b), 250), speed_infill: Math.min(Math.round(rec.infillSpeed * b), 300),
+      speed_print: Math.min(Math.round(rec.inner * b), 250), speed_topbottom: Math.min(Math.round(rec.outer * b * .8), 120), speed_layer_0: 50, speed_travel: 400});
+    o.speed_topbottom = Math.min(o.speed_topbottom, o.speed_wall_0);
+  }
   if (extras) {   // configuracoes extras (Premium); so aplica o que foi preenchido
     const E = extras, set = (k, v) => { if (v !== undefined && v !== '' && v !== null && !Number.isNaN(v)) o[k] = v; };
     set('infill_pattern', E.pattern);
@@ -66,8 +74,6 @@ export function curaOverrides(settings, rec, opts, machine, extras) {
     set('material_flow', E.flow);
     set('adhesion_type', E.adhesion);
     if (E.adhesion === 'brim') o.brim_line_count = o.brim_line_count || 10;
-    if (o.support_enable && opts.support === 'normal') { set('support_angle', E.supportAngle); if (E.supportDensity) { o.support_infill_rate = +E.supportDensity; o.support_line_distance = +(lw * 100 / E.supportDensity).toFixed(2); } }
-    if (o.support_enable) { set('support_angle', E.supportAngle); set('support_z_distance', E.supportZ); }
   }
   return Object.entries(o).map(([key, value]) => ({scope: GLOBAL.has(key) ? 'g' : 'e0', key, value}));
 }

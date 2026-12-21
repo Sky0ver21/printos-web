@@ -35,6 +35,7 @@ ul.why{margin:8px 0;padding-left:20px;color:var(--mut)}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:6px}
 .mgrid .mg{margin:0;font-weight:500;font-size:13px;display:flex;gap:8px;align-items:center;background:#0f1218;border:1px solid var(--line);border-radius:9px;padding:8px 10px;cursor:pointer}
 .mgrid .mg.sel{border-color:var(--acc);background:#16233d}.mgrid input{width:auto}.mgrid .mb{grid-column:1/-1;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
+.swatches{display:flex;gap:6px;margin-top:8px;align-items:center}.swatches:before{content:'Cor do filamento:';font-size:12px;color:var(--mut);margin-right:4px}.sw{width:24px;height:24px;border-radius:50%;border:2px solid #fff3;padding:0;cursor:pointer}
 .jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:12px}
 .job{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0f1218}.job.cur{border-color:var(--acc)}.job.bad{border-color:var(--bad)}
 .job h4{margin:0 0 6px;font-size:14px}.job .kv{margin:6px 0;grid-template-columns:1fr 1fr}.job button{padding:7px 12px;font-size:13px;margin:4px 4px 0 0}
@@ -126,7 +127,7 @@ footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-s
       <div><label>Preench. (mm/s)</label><input id="f_ispeed" type="number" min="10" max="300"></div>
     </div>
     <details class="adv" id="advBox"><summary>Configurações extras <span class="badge" id="advBadge">Premium</span></summary>
-      <div id="advLock" class="lock hide"><b>Recurso do plano Premium.</b> Padrão de preenchimento, retração, ventilador, adesão, velocidade de deslocamento, fluxo e ajustes finos de suporte. <div style="margin-top:10px"><button id="advUp">Ver planos</button></div></div>
+      <div id="advLock" class="lock hide"><b>Recurso do plano Premium.</b> Padrão de preenchimento, retração, ventilador, adesão, velocidade de deslocamento e fluxo. <div style="margin-top:10px"><button id="advUp">Ver planos</button></div></div>
       <div id="advFields" class="row4">
         <div><label>Padrão de preenchimento</label><select id="x_pattern"><option value="">Grade (padrão)</option><option value="lines">Linhas</option><option value="triangles">Triângulos</option><option value="cubic">Cúbico</option><option value="gyroid">Giroide</option></select></div>
         <div><label>Velocidade de deslocamento</label><input id="x_travel" type="number" min="20" max="500" placeholder="150"></div>
@@ -136,21 +137,38 @@ footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-s
         <div><label>Ventilador (%)</label><input id="x_fan" type="number" min="0" max="100" placeholder="100"></div>
         <div><label>Fluxo (%)</label><input id="x_flow" type="number" min="80" max="120" placeholder="100"></div>
         <div><label>Adesão à mesa</label><select id="x_adh"><option value="">Automática</option><option value="skirt">Saia</option><option value="brim">Aba (brim)</option><option value="raft">Jangada (raft)</option><option value="none">Nenhuma</option></select></div>
-        <div><label>Ângulo do suporte (°)</label><input id="x_sang" type="number" min="20" max="80" placeholder="45"></div>
-        <div><label>Densidade do suporte normal (%)</label><input id="x_sdens" type="number" min="5" max="50" placeholder="15"></div>
-        <div><label>Folga Z do suporte (mm)</label><input id="x_sz" type="number" step="0.05" min="0.1" max="0.6" placeholder="0.2"></div>
       </div>
     </details>
+  </div>
+  <div class="card"><h2>Suporte</h2><p class="sub">Personalize como nos fatiadores profissionais. As mudanças valem no próximo fatiamento.</p>
+    <div class="row4">
+      <div><label>Tipo</label><select id="suptype"><option value="tree">Árvore — menos material, sai fácil</option><option value="normal">Normal — mais firme</option><option value="none">Sem suporte</option></select></div>
+      <div><label>Onde colocar</label><select id="s_where"><option value="everywhere">Em todo lugar</option><option value="buildplate">Só a partir da mesa</option></select></div>
+      <div><label>Ângulo de balanço (°)</label><input id="s_angle" type="number" min="20" max="80" title="Superfícies mais inclinadas que isso recebem suporte. Menor = mais suporte."></div>
+      <div><label>Distância horizontal (mm)</label><input id="s_xy" type="number" step="0.05" min="0.2" max="3"></div>
+      <div><label>Distância vertical (mm)</label><input id="s_z" type="number" step="0.05" min="0.1" max="0.6" title="Folga entre o suporte e a peça. Maior = solta mais fácil, acabamento pior."></div>
+      <div><label>Camada de interface</label><select id="s_roof"><option value="0">Desligada</option><option value="1">Ligada (acabamento melhor)</option></select></div>
+    </div>
+    <div class="row4" id="supNormal">
+      <div><label>Densidade (%)</label><input id="s_density" type="number" min="5" max="50"></div>
+      <div><label>Padrão</label><select id="s_pattern"><option value="zigzag">Zigue-zague</option><option value="lines">Linhas</option><option value="grid">Grade</option><option value="triangles">Triângulos</option></select></div>
+    </div>
+    <div class="row4" id="supTree">
+      <div><label>Ângulo dos galhos (°)</label><input id="s_tangle" type="number" min="30" max="70"></div>
+      <div><label>Espessura do galho (mm)</label><input id="s_tdia" type="number" step="0.5" min="1" max="6"></div>
+      <div><label>Distância entre galhos (mm)</label><input id="s_tdist" type="number" step="0.5" min="2" max="10"></div>
+    </div>
+    <div class="note" id="supHint"></div>
+    <div class="note">Pintar onde pôr ou bloquear suporte, como em alguns fatiadores, ainda não existe aqui.</div>
   </div>
   <div class="card"><h2>Escolha o modelo</h2><p class="sub">Abra um STL, um 3MF ou um ZIP com vários deles, do seu computador ou celular. Ele é processado aqui no navegador e não é enviado para nenhum servidor.</p>
     <button id="pickFile">⬆ Abrir arquivo (.stl / .3mf / .zip)</button> <span class="note" id="fname"></span>
     <input id="file" type="file" accept=".3mf,.stl,.zip" style="display:none">
     <div id="plateRow" class="hide"><label>Mesa</label><select id="plate"></select></div>
     <div class="note" id="orig"></div>
+    <div id="bedBox" class="hide"></div>
     <div id="actions" class="hide">
-      <label>Suporte</label>
-      <select id="suptype"><option value="tree">Árvore — menos material, sai mais fácil (recomendado)</option><option value="normal">Normal — mais firme, gasta mais</option><option value="none">Sem suporte</option></select>
-      <div style="margin-top:10px"><button class="ghost" id="btnAn">Analisar suportes e posição</button></div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="btnBed">Ver a mesa de impressão</button><button class="ghost" id="btnAn">Analisar suportes e posição</button></div>
       <div id="analysis"></div>
       <div class="bar"><span class="quota" id="quotaLine"></span><button id="btnSlice">Fatiar com este perfil</button></div>
     </div>
