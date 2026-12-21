@@ -27,17 +27,53 @@ const getMachines = () => S.machines.map(id => resolve(machineById(id)));
 let viewMode = 'model', viewColor = FILAMENT_COLORS[0][1], ans = {}, rec = null, model = null, plates = [], trisCache = new Map(), CAND = [], selRot = null, viewer = null, jobs = [], cur = -1;
 
 const TAB_OF = {1: 1, 2: 2, 3: 2, 4: 3, 5: 4, 6: 5};
+let maxTab = 1;
 function show(n) {
   for (let i = 1; i <= 6; i++) $('p' + i).classList.toggle('hide', i !== n);
-  for (let t = 1; t <= 5; t++) $('s' + t).classList.toggle('on', t === TAB_OF[n]);
+  maxTab = Math.max(maxTab, TAB_OF[n]);
+  for (let t = 1; t <= 5; t++) { const b = $('s' + t); b.classList.toggle('on', t === TAB_OF[n]); b.classList.toggle('done', t < TAB_OF[n] && t < maxTab + 1); if (t === TAB_OF[n]) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }
+  if (n === 5) $('bar5').classList.toggle('hide', !jobs.some(j => j.ok));
   window.scrollTo(0, 0);
+  const h = $('p' + n).querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
   if (n === 4 && model) drawBed();
   if (n === 6) renderQuoteScreen();
 }
 const go = t => show(t === 1 ? 1 : t === 2 ? (rec ? 3 : 2) : t === 3 ? (rec ? 4 : 2) : t === 4 ? 5 : 6);
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => { t.textContent = ''; }, 3200); }
+// acessibilidade: liga cada <label> ao seu campo e torna os grupos de opcoes navegaveis por teclado
+function fixLabels(root = document) {
+  root.querySelectorAll('label:not([for])').forEach(l => {
+    if (l.querySelector('input,select')) return;
+    let el = l.nextElementSibling; const f = el && (el.matches('input,select') ? el : el.querySelector('input,select'));
+    if (f && f.id) l.htmlFor = f.id; else if (f) { f.id = 'f' + Math.random().toString(36).slice(2, 8); l.htmlFor = f.id; }
+  });
+}
+function initOpts() {
+  document.querySelectorAll('.opts').forEach(g => {
+    g.setAttribute('role', 'radiogroup');
+    const os = [...g.querySelectorAll('.opt')];
+    const sync = () => os.forEach((o, i) => { o.setAttribute('aria-checked', o.classList.contains('sel')); o.tabIndex = o.classList.contains('sel') || (!g.querySelector('.sel') && i === 0) ? 0 : -1; });
+    os.forEach((o, i) => {
+      o.setAttribute('role', 'radio');
+      o.addEventListener('click', () => setTimeout(sync, 0));
+      o.addEventListener('keydown', e => {
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); o.click(); }
+        else if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) { e.preventDefault(); const n = os[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : os.length - 1)) % os.length]; n.focus(); n.click(); }
+      });
+    });
+    sync();
+  });
+}
 document.querySelectorAll('#steps [data-t]').forEach(b => b.onclick = () => go(+b.dataset.t));
-const modal = (id, on) => $(id).classList.toggle('hide', !on);
-document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.add('hide'));
+let lastFocus = null;
+const modal = (id, on) => {
+  const m = $(id); m.classList.toggle('hide', !on);
+  if (on) { lastFocus = document.activeElement; setTimeout(() => { const f = m.querySelector('input,select,button:not(.mx)') || m.querySelector('button'); f && f.focus(); }, 30); }
+  else if (lastFocus && lastFocus.focus) { lastFocus.focus(); lastFocus = null; }
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = [...document.querySelectorAll('.modal:not(.hide)')].pop(); if (m) { m.classList.add('hide'); if (lastFocus && lastFocus.focus) lastFocus.focus(); } } });
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => modal(b.closest('.modal').id, false));
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('mousedown', e => { if (e.target === m) m.classList.add('hide'); }));
 
 /* =================== conta, planos e cota =================== */
@@ -216,7 +252,7 @@ $('file').onchange = async () => {
     $('plate').innerHTML = (plates.length > 1 ? `<option value="together">Todas juntas na mesma mesa (${plates.length})</option><option value="all">Todas, cada uma em uma mesa (${plates.length})</option>` : '') + plates.map(p => `<option value="${p.n}">${plates.length > 1 ? p.n + ' — ' : ''}${esc(p.name)}</option>`).join('');
     if (plates.length > 1) $('plate').value = 'together';
     $('plateRow').classList.toggle('hide', plates.length < 2);
-    showOrig(); $('actions').classList.remove('hide'); drawBed();
+    showOrig(); $('actions').classList.remove('hide'); $('btnClearFile').classList.remove('hide'); drawBed();
   } catch (e) { $('fname').textContent = 'Erro: ' + e.message; $('actions').classList.add('hide'); }
   $('file').value = '';
 };
@@ -295,8 +331,8 @@ function renderJobs() {
     '<div class="jobs">' + jobs.map((j, i) => `<div class="job ${i === cur ? 'cur' : ''} ${j.ok ? '' : 'bad'}"><h4>${esc(mname(j.mach))}${multiPlate ? '<br><small style="color:var(--mut);font-weight:400">' + esc(j.plateName) + '</small>' : ''}
       ${j.ok && j.minutes === fastest ? '<span class="badge ok">mais rápida</span>' : ''}${j.ok && j.grams === lightest ? '<span class="badge ok">menos material</span>' : ''}</h4>
       ${j.ok ? `<div class="kv"><div><small>Tempo</small><b>${fm(j.minutes)}</b></div><div><small>Filamento</small><b>${j.grams.toFixed(1)} g</b></div><div><small>Suporte</small><b>${j.support === 'none' ? '—' : j.supportPct.toFixed(0) + '%'}</b></div><div><small>Peças na mesa</small><b>${j.pieces}</b></div></div>
-      ${j.suspect ? '<div class="note" style="color:var(--warn)">⚠ tempo suspeito para o peso</div>' : ''}
-      <button data-view="${i}" class="${i === cur ? '' : 'ghost'}">Ver</button><button data-quote="${i}" class="ghost">💰 Orçamento</button><button data-save="${i}" class="ghost">${canExport() ? '📱 Salvar no celular (.gcode)' : '🔒 Salvar (Premium)'}</button>`
+      ${j.suspect ? '<div class="note" style="color:var(--warn)">Atenção: tempo suspeito para o peso</div>' : ''}
+      <button data-view="${i}" class="sm ${i === cur ? '' : 'ghost'}">Ver</button><button data-quote="${i}" class="ghost sm"><svg class="ic" aria-hidden="true"><use href="#i-coin"/></svg>Orçamento</button><button data-save="${i}" class="ghost sm">${canExport() ? '<svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>Salvar (.gcode)' : '<svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Salvar (Premium)'}</button>`
       : `<div class="note" style="color:var(--bad)">${esc(j.error)}</div>`}</div>`).join('') + '</div>';
   box.querySelectorAll('[data-view]').forEach(b => b.onclick = () => selectJob(+b.dataset.view));
   box.querySelectorAll('[data-quote]').forEach(b => b.onclick = () => { qSel = jobs.filter(x => x.ok).indexOf(jobs[+b.dataset.quote]); show(6); });
@@ -326,14 +362,14 @@ function renderExport() {
   const ctx = ctxOf(j);
   box.innerHTML = `<h3 style="margin:0 0 4px;font-size:16px">Salvar e enviar — ${esc(j.mach.name)} <span class="badge ok">Premium</span></h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-      <button id="exIdeal">📱 Salvar no celular — formato ideal (${esc(j.fname)}.gcode)</button>
+      <button id="exIdeal"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>Salvar no celular — formato ideal (${esc(j.fname)}.gcode)</button>
       ${j.mach.bambu ? '<button id="exBambu">Abrir no Bambu Studio (3MF orientado)</button>' : ''}
-      ${jobs.filter(x => x.ok).length > 1 ? '<button class="ghost" id="exAll">⬇ Todos os resultados (.zip)</button>' : ''}
+      ${jobs.filter(x => x.ok).length > 1 ? '<button class="ghost" id="exAll"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Todos os resultados (.zip)</button>' : ''}
       <button class="ghost" id="exShare">Compartilhar…</button>
       ${X.canSavePicker() ? '<button class="ghost" id="exPick">Salvar em pasta / cartão SD…</button>' : ''}</div>
     ${j.mach.bambu ? '<div class="res sus" style="margin:10px 0 0"><b>Bambu Lab:</b> o G-code do PrintOS é simples (sem calibração de fluxo, limpeza de bico, nivelamento nem AMS). Para imprimir com tudo isso, baixe o <b>3MF orientado</b> e abra no Bambu Studio, que fatia com o perfil oficial. O .gcode pode ser copiado no cartão SD, mas confira se o seu firmware o aceita.</div>' : ''}
     <div class="note">Formato ideal: G-code (.gcode) com nome curto, sem acentos nem espaços${['ender3', 'ender5', 'cr10', 'i3mega'].includes(j.mach.id) ? ' (8 caracteres, porque o firmware dessa máquina é antigo)' : ''}. No celular o arquivo vai para a pasta <b>Downloads</b>; de lá, copie para o cartão SD ou abra no app da sua impressora.</div>
-    <details class="adv"><summary>Outros formatos</summary><div class="fmts">${X.FORMATS.filter(f => f.id !== 'gcode').map(f => `<button data-fmt="${f.id}">⬇ ${f.label}<small>${f.note}</small></button>`).join('')}</div></details>
+    <details class="adv"><summary>Outros formatos</summary><div class="fmts">${X.FORMATS.filter(f => f.id !== 'gcode').map(f => `<button data-fmt="${f.id}">${f.label}<small>${f.note}</small></button>`).join('')}</div></details>
     <details class="adv"><summary>Enviar direto para a impressora (rede local)</summary>
       <div class="note">Funciona com OctoPrint ou Moonraker (Klipper). Atenção: o navegador bloqueia um site https de falar com impressora em http. Se falhar, use "Salvar" ou "Compartilhar".</div>
       <div class="row4"><div><label>Sistema</label><select id="sdType"><option value="octo">OctoPrint</option><option value="moon">Moonraker / Klipper</option></select></div>
@@ -341,7 +377,7 @@ function renderExport() {
       <div><label>Chave de API (OctoPrint)</label><input id="sdKey" type="password"></div></div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="sdPrint" style="width:auto"> Iniciar a impressão ao enviar</label>
       <div style="margin-top:10px"><button id="sdGo">Enviar G-code</button> <span class="note" id="sdMsg"></span></div></details>
-    <div class="note" id="exMsg"></div>`;
+    <div class="note" id="exMsg" aria-live="polite"></div>`;
   $('sdType').value = cfg.type || 'octo'; $('sdUrl').value = cfg.url || ''; $('sdKey').value = cfg.key || '';
   const msg = t => { $('exMsg').textContent = t; };
   if ($('exBambu')) $('exBambu').onclick = async () => { try { const f = await X.buildFile('3mf', ctx); X.download(f.blob, f.filename); msg('Baixado: ' + f.filename + '. Abra no Bambu Studio.'); window.__exported = (window.__exported || []).concat([f.filename + ':' + f.blob.size]); } catch (e) { msg('Erro: ' + e.message); } };
@@ -412,6 +448,7 @@ function renderQuoteScreen() {
   const Q = getQ();
   if (!$('qInputs').children.length) {
     $('qInputs').innerHTML = QF.map(([k, l]) => `<div><label style="margin:8px 0 4px;font-size:13px">${l}</label><input data-q="${k}" type="number" step="any" min="0"></div>`).join('');
+    fixLabels($('qInputs'));
     $('qInputs').querySelectorAll('[data-q]').forEach(inp => inp.oninput = () => { const q = getQ(); q[inp.dataset.q] = inp.value === '' ? 0 : +inp.value; S.quote = q; saveS(); drawQuote(); });
   }
   $('qInputs').querySelectorAll('[data-q]').forEach(inp => { if (document.activeElement !== inp) inp.value = Q[inp.dataset.q]; });
@@ -433,8 +470,8 @@ function drawQuote() {
     <div class="note" style="margin-top:0">${c.mesas} mesa(s) de impressão · ${Math.floor(c.minutosPedido / 60)}h${String(Math.round(c.minutosPedido % 60)).padStart(2, '0')} · ${c.gramasPedido.toFixed(0)} g de filamento${c.ordered % c.pieces ? ' (a última mesa fica parcialmente vazia: o custo conta a mesa inteira)' : ''}</div>
     <div class="kv">${box('Seu custo', brl(c.custoPedido))}${box('Lucro', brl(c.lucroPedido), c.lucroPedido >= 0 ? 'var(--ok)' : 'var(--bad)')}</div>
     <div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap"><div><small style="color:var(--mut)">Total a cobrar</small><div style="font-size:28px;font-weight:800;color:var(--ok)">${brl(c.totalPedido)}</div></div></div>
-    <div style="margin-top:10px"><button class="ghost" id="qcopy">Copiar texto para o cliente</button> <span class="note" id="qmsg"></span></div></div>`;
-  $('qcopy').onclick = async () => { const t = quoteTextMesa(j.base, j.minutes, j.grams, c); try { await navigator.clipboard.writeText(t); $('qmsg').textContent = 'Copiado. Cole no WhatsApp.'; } catch (e) { prompt('Copie o texto:', t); } };
+    <div style="margin-top:10px"><button class="ghost" id="qcopy">Copiar texto para o cliente</button> <span class="note" id="qmsg" aria-live="polite"></span></div></div>`;
+  $('qcopy').onclick = async () => { const t = quoteTextMesa(j.base, j.minutes, j.grams, c); try { await navigator.clipboard.writeText(t); $('qmsg').textContent = 'Copiado. Cole no WhatsApp.'; toast('Texto copiado.'); } catch (e) { prompt('Copie o texto:', t); } };
   window.__quote = {rows: rows.map(r => ({pieces: r.j.pieces, custoMesa: r.c.custoMesa, precoMesa: r.c.precoMesa, porPeca: r.c.porPeca, mesas: r.c.mesas, total: r.c.totalPedido}))};
 }
 function drawQuoteView() {
@@ -450,7 +487,7 @@ $('btnSlice').onclick = async () => {
   const st = A.status();
   if (!st) { openAuth('up', () => $('btnSlice').click()); return; }
   if (st.left <= 0) { openPlans(`Você usou as ${st.limit} simulações de hoje no plano ${st.plan.name}. ${st.plan.id === 'free' ? 'Assine o Pro (20 por dia) ou o Premium para continuar.' : 'O limite volta amanhã.'}`); return; }
-  $('btnSlice').disabled = true;
+  $('btnSlice').disabled = true; $('btnSlice').classList.add('loading');
   const R = $('result'); $('progBox').innerHTML = '<div class="res"><div id="prog">Preparando...</div><div class="progbar"><i id="pbar"></i></div></div>';
   if (viewer) { viewer.dispose(); viewer = null; }
   jobs = []; cur = -1;
@@ -503,9 +540,23 @@ $('btnSlice').onclick = async () => {
     if (j0) { window.__last = {minutes: j0.minutes, grams: j0.grams, supportPct: j0.supportPct, segments: j0.segments, layers: j0.layers, gcodeBytes: j0.g8.byteLength, machine: j0.mach.id, noPlaceholder: j0.noPlaceholder, jobs: jobs.length, okJobs: jobs.filter(j => j.ok).length}; document.title = 'PrintOS ✓'; }
     else { window.__err = window.__err || 'nenhum resultado'; }
   } catch (e) { $('progBox').innerHTML = '<div class="res err"><b>Não foi possível fatiar</b><br>' + esc(e && e.message || e) + '</div>'; window.__err = String(e && e.stack || e); }
-  $('btnSlice').disabled = false;
+  $('btnSlice').disabled = false; $('btnSlice').classList.remove('loading');
 };
 
 renderAcct(); loadProfiles(); writeExtras(null); writeSup(null);
+$('btnHelp').onclick = () => modal('mHelp', true);
+$('btnBack4').onclick = () => show(rec ? 3 : 2);
+$('btnGoPiece').onclick = () => go(3);
+$('btnBack5').onclick = () => show(4);
+$('btnToQuote').onclick = () => show(6);
+$('btnBack6').onclick = () => show(5);
+$('btnPrintQ').onclick = () => window.print();
+$('btnNew').onclick = () => { resetResult(); jobs = []; cur = -1; show(4); toast('Pronto para uma nova simulação.'); };
+$('btnRestore').onclick = () => { if (!rec) return; fillFields(); writeExtras(null); writeSup(null); $('suptype').value = ans.support || 'tree'; syncSup(); $('profSel').value = ''; toast('Valores recomendados restaurados.'); };
+$('btnClearFile').onclick = () => {
+  model = null; plates = []; trisCache = new Map(); CAND = []; selRot = null; jobs = []; cur = -1; closeBed(); resetResult();
+  $('fname').textContent = ''; $('orig').textContent = ''; $('analysis').innerHTML = ''; $('actions').classList.add('hide'); $('plateRow').classList.add('hide'); $('btnClearFile').classList.add('hide'); toast('Arquivo removido.');
+};
+fixLabels(); initOpts();
 show(S.done ? 2 : 1);
 window.__app = {S, show, A, X, JSZip, get jobs() { return jobs; }, get state() { return {rec, model, plates}; }, setAns(a) { ans = a; }, renderAcct, readExtras};
