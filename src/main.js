@@ -4,7 +4,7 @@ import {openModel, listPlates, getTriangles, toStl} from './mesh.js';
 import {analyze, contactArea} from './orient.js';
 import {recommend, curaOverrides, MATERIALS} from './profile.js';
 import {parseGcode} from './gcode.js';
-import {createViewer} from './viewer.js';
+import {createViewer, LEGEND} from './viewer.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -28,10 +28,11 @@ $('btnBack2').onclick = () => show(1);
 document.querySelectorAll('.opts').forEach(g => g.querySelectorAll('.opt').forEach(o => o.onclick = () => {
   g.querySelectorAll('.opt').forEach(x => x.classList.remove('sel')); o.classList.add('sel');
   const v = o.dataset.v; ans[g.dataset.k] = v === 'true' ? true : v === 'false' ? false : v;
-  $('btnRec').disabled = !['finish', 'pretty', 'speed', 'strong'].every(k => k in ans);
+  $('btnRec').disabled = !['finish', 'pretty', 'speed', 'strong', 'support'].every(k => k in ans);
 }));
 $('btnRec').onclick = () => {
   rec = recommend(ans);
+  $('suptype').value = ans.support;
   $('ptxt').textContent = `${S.printer} · ${S.material} · bico ${S.nozzle}°C · mesa ${S.bed}°C`;
   const k = [['Altura de camada', rec.layer + ' mm'], ['Paredes', rec.walls], ['Preenchimento', rec.infill + '%'], ['Parede externa', rec.outer + ' mm/s'], ['Parede interna', rec.inner + ' mm/s'], ['Camadas topo/base', rec.top + '/' + rec.bottom]];
   $('pkv').innerHTML = k.map(x => `<div><small>${x[0]}</small><b>${x[1]}</b></div>`).join('');
@@ -88,9 +89,9 @@ $('btnSlice').onclick = async () => {
   try {
     const T = await loadTris();
     const {buf} = toStl(T, selRot);
-    const supports = $('sup').checked;
+    const support = $('suptype').value, supports = support !== 'none';
     const brim = contactArea(T, selRot) < 100;
-    const ov = curaOverrides(S, rec, {supports, brim});
+    const ov = curaOverrides(S, rec, {support, brim});
     const slicer = new CuraWASM({definition: resolveDefinition('creality_ender3'), overrides: ov, transfer: false, verbose: false});
     slicer.on('progress', p => { $('prog').textContent = 'Fatiando... ' + p + '%'; $('pbar').style.width = p + '%'; });
     const t0 = performance.now();
@@ -111,15 +112,24 @@ $('btnSlice').onclick = async () => {
       ${suspect ? '<b style="color:var(--warn)">⚠ Tempo suspeito:</b> muito alto para o peso. Confira o modelo.' : '<b style="color:var(--ok)">✓ Tempo coerente com o peso.</b>'}${cmp}
       <div style="margin-top:12px"><a class="btn" id="dl" href="${gcodeUrl}" download="${esc(base)}.gcode">⬇ Baixar G-code (${(gcode.byteLength / 1e6).toFixed(1)} MB)</a>
       <span class="note"> Copie para o cartão SD da impressora. Início e fim do G-code seguem a sua Ender-3 V3 SE.</span></div></div>
-      <div class="res" style="padding:10px"><canvas id="cv" style="width:100%;height:420px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas>
+      <div class="res" style="padding:10px"><canvas id="cv" style="width:100%;height:460px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas>
       <div style="display:flex;gap:12px;align-items:center;margin-top:10px"><small id="laylbl" style="color:var(--mut);min-width:110px"></small><input id="lay" type="range" min="1" value="1" style="flex:1;padding:0"></div>
-      <label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-weight:500"><input type="checkbox" id="showsup" checked style="width:auto"> Mostrar suportes <span style="color:#ff4dc8">■ suporte</span> <span style="color:#5aa6ff">■ peça</span></label>
-      <div class="note" id="vinfo"></div></div>`;
-    viewer = createViewer($('cv'), data, m => { $('vinfo').textContent = m; });
+      <div class="vbtns"><button class="ghost" data-v="home">Vista 3D</button><button class="ghost" data-v="top">De cima</button><button class="ghost" data-v="side">De lado</button></div>
+      <div class="note" id="vinfo"></div>
+      <h3 style="margin:16px 0 0;font-size:15px">Legenda — o que cada cor significa</h3>
+      <div class="note">Clique para mostrar ou esconder cada parte. A porcentagem é a parte do trajeto de extrusão de cada tipo.</div>
+      <div class="legend" id="legend"></div></div>`;
+    viewer = createViewer($('cv'), data, {layerH: rec.layer, onInfo: m => { $('vinfo').textContent = m; }});
     if (viewer) {
       const sl = $('lay'); sl.max = viewer.layers; sl.value = viewer.layers; $('laylbl').textContent = 'Camada ' + viewer.layers + ' / ' + viewer.layers;
       sl.oninput = () => { viewer.setLayer(+sl.value); $('laylbl').textContent = 'Camada ' + sl.value + ' / ' + viewer.layers; };
-      $('showsup').onchange = e => viewer.setShowSupport(e.target.checked);
+      document.querySelectorAll('.vbtns button').forEach(bt => bt.onclick = () => viewer.setView(bt.dataset.v));
+      $('legend').innerHTML = LEGEND.map((c, i) => {
+        const pct = viewer.stats[i]; if (pct < 0.05) return '';
+        const hex = '#' + c.color.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+        return `<label class="chip" title="${esc(c.desc)}"><input type="checkbox" data-k="${i}" checked><i style="background:${hex}"></i><span><b>${c.label}</b><em>${pct.toFixed(0)}%</em><small>${c.desc}</small></span></label>`;
+      }).join('');
+      $('legend').querySelectorAll('input').forEach(cb => cb.onchange = () => viewer.setCategory(+cb.dataset.k, cb.checked));
     }
     window.__last = {minutes, grams, supportPct: data.supportPct, segments: data.n, layers: data.layers.length, gcodeBytes: gcode.byteLength, noPlaceholder: !/[{]machine_|[{]material_/.test(txt)};
     document.title = 'PrintOS ✓';

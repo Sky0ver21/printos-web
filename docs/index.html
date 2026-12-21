@@ -31,6 +31,11 @@ ul.why{margin:8px 0;padding-left:20px;color:var(--mut)}
 .res.ok{border-color:var(--ok)}.res.sus{border-color:var(--warn);background:#2a2412}.res.err{border-color:var(--bad)}
 .hide{display:none}.note{color:var(--mut);font-size:13px;margin-top:6px}
 .progbar{height:8px;background:#0f1218;border-radius:99px;margin-top:10px;overflow:hidden}.progbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:12px}
+.chip{display:flex;gap:10px;align-items:flex-start;background:#0f1218;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;margin:0;font-weight:500}
+.chip input{width:auto;margin-top:3px}.chip i{width:14px;height:14px;border-radius:4px;flex:none;margin-top:3px;box-shadow:0 0 0 1px #0006 inset}
+.chip b{font-size:13px}.chip small{display:block;color:var(--mut);font-size:12px;line-height:1.35;font-weight:400}.chip em{color:var(--mut);font-style:normal;font-size:12px;float:right}
+.vbtns{display:flex;gap:6px;margin-top:10px}.vbtns button{padding:6px 12px;font-size:13px}
 footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-size:12px}
 </style></head><body>
 <header><h1>PrintOS</h1><span>perfil de impressão inteligente</span>
@@ -60,6 +65,8 @@ footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-s
   <div class="opts" data-k="speed"><div class="opt" data-v="rapida">Rápida<small>menor tempo</small></div><div class="opt" data-v="normal">Normal<small>equilibrado</small></div><div class="opt" data-v="capricho">Capricho<small>mais lenta e limpa</small></div></div>
   <label>4. É uma peça de uso (precisa ser resistente)?</label>
   <div class="opts" data-k="strong"><div class="opt" data-v="true">Sim<small>mais paredes</small></div><div class="opt" data-v="false">Não<small>decorativa</small></div></div>
+  <label>5. Se a peça precisar de suporte, qual tipo?</label>
+  <div class="opts" data-k="support"><div class="opt" data-v="tree">Árvore<small>menos material · sai fácil (recomendado)</small></div><div class="opt" data-v="normal">Normal<small>mais firme · gasta mais</small></div><div class="opt" data-v="none">Sem suporte<small>só se não houver balanço</small></div></div>
   <div class="bar"><button class="ghost" id="btnBack2">← Voltar</button><button id="btnRec" disabled>Ver perfil recomendado →</button></div>
 </section>
 
@@ -73,7 +80,8 @@ footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-s
     <div id="plateRow" class="hide"><label>Mesa</label><select id="plate"></select></div>
     <div class="note" id="orig"></div>
     <div id="actions" class="hide">
-      <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="sup" checked style="width:auto"> Usar suportes (recomendado quando há balanços)</label>
+      <label>Suporte</label>
+      <select id="suptype"><option value="tree">Árvore — menos material, sai mais fácil (recomendado)</option><option value="normal">Normal — mais firme, gasta mais</option><option value="none">Sem suporte</option></select>
       <div style="margin-top:10px"><button class="ghost" id="btnAn">Analisar suportes e posição</button></div>
       <div id="analysis"></div>
       <div class="bar"><span></span><button id="btnSlice">Fatiar com este perfil</button></div>
