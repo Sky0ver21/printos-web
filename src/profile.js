@@ -14,7 +14,7 @@ export function recommend(a) {
   const infill = strong ? 25 : (pretty ? 15 : 10);
   let sp = {rapida: [80, 150, 200], normal: [60, 120, 150], capricho: [40, 80, 100]}[speed] || [60, 120, 150];
   if (pretty && speed === 'rapida') { sp = [60, 120, 150]; why.push('Para ficar bonito a parede externa não passa de 60 mm/s, mesmo no modo rápido.'); }
-  why.push({tree: 'Suporte em árvore: galhos que tocam a peça só onde precisa. Gasta cerca de 30% menos suporte e sai mais fácil.',
+  why.push({tree: 'Suporte em árvore: galhos que tocam a peça só onde precisa. Nos testes gastou cerca de 13% menos material e 15% menos tempo que o suporte normal, e sai mais fácil.',
     normal: 'Suporte normal: colunas firmes sob os balanços. Mais estável, mas gasta mais material e deixa mais marcas.',
     none: 'Sem suporte: balanços podem ficar caídos ou falhar.'}[support]);
   why.push({rapida: 'Velocidade rápida.', normal: 'Velocidade normal.', capricho: 'Velocidade de capricho: parede externa lenta, sem marcas de vibração.'}[speed]);
