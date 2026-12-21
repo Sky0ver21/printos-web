@@ -5,6 +5,7 @@ import {analyze, contactArea} from './orient.js';
 import {recommend, curaOverrides, MATERIALS} from './profile.js';
 import {parseGcode} from './gcode.js';
 import {createViewer, LEGEND} from './viewer.js';
+import {DEFAULT_QUOTE, calcQuote, quoteText, brl} from './quote.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -112,6 +113,10 @@ $('btnSlice').onclick = async () => {
       ${suspect ? '<b style="color:var(--warn)">⚠ Tempo suspeito:</b> muito alto para o peso. Confira o modelo.' : '<b style="color:var(--ok)">✓ Tempo coerente com o peso.</b>'}${cmp}
       <div style="margin-top:12px"><a class="btn" id="dl" href="${gcodeUrl}" download="${esc(base)}.gcode">⬇ Baixar G-code (${(gcode.byteLength / 1e6).toFixed(1)} MB)</a>
       <span class="note"> Copie para o cartão SD da impressora. Início e fim do G-code seguem a sua Ender-3 V3 SE.</span></div></div>
+      <div class="res" id="quote"><h3 style="margin:0 0 4px;font-size:16px">Orçamento rápido</h3>
+        <div class="note">Os valores abaixo são exemplos: ajuste para os seus custos (ficam salvos neste navegador).</div>
+        <div class="row3">${[['kg','Filamento (R$/kg)'],['kwh','Energia (R$/kWh)'],['watts','Consumo médio (W)'],['hora','Máquina (R$/hora)'],['falha','Falhas/perdas (%)'],['margem','Margem de lucro (%)'],['fixo','Custo fixo por peça (R$)'],['qtd','Quantidade']].map(([k, l]) => `<div><label style="margin:8px 0 4px;font-size:13px">${l}</label><input data-q="${k}" type="number" step="any" min="0"></div>`).join('')}</div>
+        <div id="qres"></div></div>
       <div class="res" style="padding:10px"><canvas id="cv" style="width:100%;height:460px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas>
       <div style="display:flex;gap:12px;align-items:center;margin-top:10px"><small id="laylbl" style="color:var(--mut);min-width:110px"></small><input id="lay" type="range" min="1" value="1" style="flex:1;padding:0"></div>
       <div class="vbtns"><button class="ghost" data-v="home">Vista 3D</button><button class="ghost" data-v="top">De cima</button><button class="ghost" data-v="side">De lado</button></div>
@@ -119,6 +124,16 @@ $('btnSlice').onclick = async () => {
       <h3 style="margin:16px 0 0;font-size:15px">Legenda — o que cada cor significa</h3>
       <div class="note">Clique para mostrar ou esconder cada parte. A porcentagem é a parte do trajeto de extrusão de cada tipo.</div>
       <div class="legend" id="legend"></div></div>`;
+    const Q = Object.assign({}, DEFAULT_QUOTE, S.quote || {});
+    const renderQuote = () => {
+      const c = calcQuote(Q, minutes, grams);
+      $('qres').innerHTML = `<div class="kv"><div><small>Filamento</small><b>${brl(c.material)}</b></div><div><small>Energia</small><b>${brl(c.energia)}</b></div><div><small>Máquina</small><b>${brl(c.maquina)}</b></div><div><small>Falhas</small><b>${brl(c.falhaVal)}</b></div><div><small>Lucro por peça</small><b>${brl(c.lucroUn)}</b></div></div>
+        <div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap"><div><small style="color:var(--mut)">Preço unitário</small><div style="font-size:22px;font-weight:700">${brl(c.precoUn)}</div></div><div><small style="color:var(--mut)">Total (${c.n}×)</small><div style="font-size:26px;font-weight:800;color:var(--ok)">${brl(c.total)}</div></div></div>
+        <div style="margin-top:10px"><button class="ghost" id="qcopy">Copiar texto para o cliente</button> <span class="note" id="qmsg"></span></div>`;
+      $('qcopy').onclick = async () => { const t = quoteText(base, minutes, grams, c); try { await navigator.clipboard.writeText(t); $('qmsg').textContent = 'Copiado. Cole no WhatsApp.'; } catch (e) { prompt('Copie o texto:', t); } };
+    };
+    document.querySelectorAll('#quote [data-q]').forEach(inp => { inp.value = Q[inp.dataset.q]; inp.oninput = () => { Q[inp.dataset.q] = inp.value === '' ? 0 : +inp.value; S.quote = Q; saveS(); renderQuote(); }; });
+    renderQuote();
     viewer = createViewer($('cv'), data, {layerH: rec.layer, onInfo: m => { $('vinfo').textContent = m; }});
     if (viewer) {
       const sl = $('lay'); sl.max = viewer.layers; sl.value = viewer.layers; $('laylbl').textContent = 'Camada ' + viewer.layers + ' / ' + viewer.layers;
