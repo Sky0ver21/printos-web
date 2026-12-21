@@ -16,7 +16,8 @@ export function recommend(a) {
   if (pretty && speed === 'rapida') { sp = [60, 120, 150]; why.push('Para ficar bonito a parede externa não passa de 60 mm/s, mesmo no modo rápido.'); }
   why.push({tree: 'Suporte em árvore: galhos que tocam a peça só onde precisa. Nos testes gastou cerca de 13% menos material e 15% menos tempo que o suporte normal, e sai mais fácil.',
     normal: 'Suporte normal: colunas firmes sob os balanços. Mais estável, mas gasta mais material e deixa mais marcas.',
-    none: 'Sem suporte: balanços podem ficar caídos ou falhar.'}[support]);
+    none: 'Sem suporte: balanços podem ficar caídos ou falhar.',
+    minimal: 'Suporte mínimo: galhos bem finos, só sob balanços muito inclinados (mais de 62°). Gasta o mínimo, mas pode deixar marcas ou falhar em balanços suaves.'}[support]);
   why.push({rapida: 'Velocidade rápida.', normal: 'Velocidade normal.', capricho: 'Velocidade de capricho: parede externa lenta, sem marcas de vibração.'}[speed]);
   return {layer, walls, infill, outer: sp[0], inner: sp[1], infillSpeed: sp[2], top: layer <= 0.12 ? 5 : 4, bottom: 4, why};
 }
@@ -48,11 +49,12 @@ export function curaOverrides(settings, rec, opts, machine, extras) {
   };
   if (opts.brim) o.brim_line_count = 10;
   // suporte (personalizavel): tipo + onde + angulo + distancias + interface; arvore e normal tem parametros proprios
-  const sc = Object.assign({}, SUPPORT_DEFAULTS, opts.sup || {});
+  const minimal = opts.support === 'minimal';   // arvore fina, so nos balancos essenciais
+  const sc = Object.assign({}, SUPPORT_DEFAULTS, opts.sup || {}, minimal ? {angle: 62, where: 'everywhere', roof: false, xy: 1.0, z: 0.25, treeDia: 1.5, treeDist: 7, treeAngle: 55} : {});
   if (opts.support !== 'none') {
     Object.assign(o, {support_type: sc.where, support_angle: sc.angle, support_xy_distance: sc.xy, support_z_distance: sc.z,
       support_roof_enable: !!sc.roof, support_interface_enable: !!sc.roof});
-    if (opts.support === 'tree') Object.assign(o, {support_structure: 'tree', support_tree_angle: sc.treeAngle, support_tree_branch_diameter: sc.treeDia,
+    if (opts.support === 'tree' || minimal) Object.assign(o, {support_structure: 'tree', support_tree_angle: sc.treeAngle, support_tree_branch_diameter: sc.treeDia,
       support_tree_branch_distance: sc.treeDist, support_tree_branch_diameter_angle: 7, support_tree_collision_resolution: 0.4});
     else Object.assign(o, {support_structure: 'normal', support_pattern: sc.pattern, support_infill_rate: sc.density,
       support_line_distance: +(lw * 100 / sc.density * ({grid: 2, triangles: 3}[sc.pattern] || 1)).toFixed(2)});
