@@ -1,0 +1,19 @@
+{
+  "name": "printos-web",
+  "version": "1.0.0",
+  "description": "Perfil de impressao 3D inteligente que fatia no navegador",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "AGPL-3.0-or-later",
+  "dependencies": {
+    "cura-wasm": "^1.5.2",
+    "cura-wasm-definitions": "^1.5.1",
+    "esbuild": "^0.28.2",
+    "jszip": "^3.10.2"
+  },
+  "type": "module"
+}

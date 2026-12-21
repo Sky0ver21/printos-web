@@ -1,0 +1,78 @@
+// Recomendacao de perfil (porta do server.py) + traducao para configuracoes do CuraEngine.
+export const MATERIALS = {PLA: [220, 85], PETG: [235, 75], TPU: [220, 50]};
+
+export function recommend(a) {
+  const {finish, pretty, strong, speed = 'normal'} = a;
+  const why = [];
+  let layer;
+  if (finish && pretty) { layer = 0.16; why.push('Vai lixar/pintar e quer bonito: camada 0,16 mm. A lixa apaga as marcas, então não compensa ir mais fino.'); }
+  else if (finish) { layer = 0.20; why.push('Vai lixar/pintar: camada 0,20 mm. As marcas de camada saem na lixa, então 0,20 economiza tempo.'); }
+  else if (pretty) { layer = 0.12; why.push('Sem acabamento e precisa ficar bonito: camada 0,12 mm para a peça sair boa direto da mesa.'); }
+  else { layer = 0.20; why.push('Sem acabamento e sem exigência visual: camada 0,20 mm, o mais econômico.'); }
+  let walls = (finish || pretty) ? 3 : 2;
+  if (strong) { walls = 4; why.push('Peça de uso/resistente: 4 paredes e preenchimento maior.'); }
+  const infill = strong ? 25 : (pretty ? 15 : 10);
+  let sp = {rapida: [80, 150, 200], normal: [60, 120, 150], capricho: [40, 80, 100]}[speed] || [60, 120, 150];
+  if (pretty && speed === 'rapida') { sp = [60, 120, 150]; why.push('Para ficar bonito a parede externa não passa de 60 mm/s, mesmo no modo rápido.'); }
+  why.push({rapida: 'Velocidade rápida.', normal: 'Velocidade normal.', capricho: 'Velocidade de capricho: parede externa lenta, sem marcas de vibração.'}[speed]);
+  return {layer, walls, infill, outer: sp[0], inner: sp[1], infillSpeed: sp[2], top: layer <= 0.12 ? 5 : 4, bottom: 4, why};
+}
+
+const START = `M220 S100 ;Reset Feedrate
+M221 S100 ;Reset Flowrate
+M140 S{BED} ;Set final bed temp
+G28 ;Home
+G92 E0 ;Reset Extruder
+G1 Z2.0 F3000 ;Move Z Axis up
+M104 S{NOZ} ;Set final nozzle temp
+G1 X-2.1 Y20 Z0.28 F5000.0 ;Move to start position
+M190 S{BED} ;Wait for bed temp to stabilize
+M109 S{NOZ} ;Wait for nozzle temp to stabilize
+G1 X-2.1 Y145.0 Z0.28 F1500.0 E15 ;Draw the first line
+G1 X-2.4 Y145.0 Z0.28 F5000.0 ;Move to side a little
+G1 X-2.4 Y20 Z0.28 F1500.0 E30 ;Draw the second line
+G92 E0 ;Reset Extruder
+G1 E-1.0000 F1800 ;Retract a bit
+G1 Z2.0 F3000 ;Move Z Axis up
+G1 E0.0000 F1800`;
+const END = `G91 ;Relative positionning
+G1 E-2 F2700 ;Retract a bit
+G1 E-2 Z0.2 F2400 ;Retract and raise Z
+G1 X5 Y5 F3000 ;Wipe out
+G1 Z10 ;Raise Z more
+G90 ;Absolute positionning
+G1 X0 Y220 ;Present print
+M106 S0 ;Turn-off fan
+M104 S0 ;Turn-off hotend
+M140 S0 ;Turn-off bed
+M84 X Y E ;Disable all steppers but Z`;
+
+const GLOBAL = new Set(['machine_width', 'machine_depth', 'machine_height', 'layer_height', 'layer_height_0', 'adhesion_type',
+  'machine_start_gcode', 'machine_end_gcode', 'machine_heated_bed']);
+
+// settings: {nozzle, bed}; rec: recommend(); opts: {supports, brim}
+export function curaOverrides(settings, rec, opts) {
+  const lw = 0.4;
+  const o = {
+    layer_height: rec.layer, layer_height_0: 0.2,
+    machine_width: 220, machine_depth: 220, machine_height: 250,
+    machine_start_gcode: START.replaceAll('{BED}', Math.round(settings.bed)).replaceAll('{NOZ}', Math.round(settings.nozzle)),
+    machine_end_gcode: END,
+    wall_line_count: rec.walls, top_layers: rec.top, bottom_layers: rec.bottom,
+    infill_sparse_density: rec.infill, infill_pattern: 'grid', infill_line_distance: +(lw * 100 / rec.infill * 2).toFixed(2),
+    speed_wall_0: rec.outer, speed_wall_x: rec.inner, speed_infill: rec.infillSpeed, speed_print: rec.inner,
+    speed_topbottom: Math.min(rec.outer, 60), speed_layer_0: 25, speed_travel: 150,
+    material_print_temperature: settings.nozzle, material_print_temperature_layer_0: settings.nozzle,
+    material_initial_print_temperature: settings.nozzle, material_final_print_temperature: settings.nozzle,
+    material_bed_temperature: settings.bed, material_bed_temperature_layer_0: settings.bed,
+    retraction_enable: true, retraction_amount: 0.8, retraction_retract_speed: 30, retraction_prime_speed: 30,
+    adhesion_type: opts.brim ? 'brim' : 'skirt',
+    support_enable: !!opts.supports
+  };
+  if (opts.brim) o.brim_line_count = 10;
+  if (opts.supports) Object.assign(o, {
+    support_angle: 45, support_type: 'everywhere', support_pattern: 'zigzag', support_line_distance: 2.7, support_infill_rate: 15,
+    support_xy_distance: 0.8, support_z_distance: 0.2
+  });
+  return Object.entries(o).map(([key, value]) => ({scope: GLOBAL.has(key) ? 'g' : 'e0', key, value}));
+}

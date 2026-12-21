@@ -1,0 +1,6 @@
+﻿node_modules/
+testdata/
+*.png
+wasm-test/
+cdp.cjs
+mkstl.js
