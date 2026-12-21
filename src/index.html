@@ -1,10 +1,11 @@
 ﻿<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>PrintOS â€” perfil de impressÃ£o 3D</title>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>PrintOS — perfil de impressão 3D</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Recomenda o perfil de impressÃ£o 3D, mostra suportes e camadas crÃ­ticas e fatia direto no navegador. Seus arquivos nÃ£o saem do seu computador.">
+<meta name="description" content="Recomenda o perfil de impressão 3D, mostra suportes e camadas críticas e fatia direto no navegador. Seus arquivos não saem do seu computador.">
 <style>
 :root{--bg:#0f1218;--card:#181d27;--line:#262d3b;--tx:#e8ecf3;--mut:#8b95a8;--acc:#4f8cff;--ok:#38c172;--warn:#f0b429;--bad:#ef5350}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+a{color:#7fb0ff}
 header{padding:18px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 header h1{font-size:20px;margin:0}header span{color:var(--mut);font-size:13px}
 .steps{display:flex;gap:8px;margin-left:auto}.steps b{padding:4px 12px;border-radius:99px;background:var(--card);color:var(--mut);font-size:12px;font-weight:600}
@@ -20,6 +21,7 @@ input,select{width:100%;padding:10px 12px;background:#0f1218;border:1px solid va
 .opt small{display:block;color:var(--mut);font-weight:400;font-size:12px}
 .opt.sel{border-color:var(--acc);background:#16233d}
 button,.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 22px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+a.btn{color:#fff}
 button.ghost{background:transparent;border:1px solid var(--line);color:var(--mut)}button:disabled{opacity:.5;cursor:wait}
 .bar{display:flex;gap:10px;margin-top:22px;justify-content:space-between}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
@@ -29,58 +31,56 @@ ul.why{margin:8px 0;padding-left:20px;color:var(--mut)}
 .res.ok{border-color:var(--ok)}.res.sus{border-color:var(--warn);background:#2a2412}.res.err{border-color:var(--bad)}
 .hide{display:none}.note{color:var(--mut);font-size:13px;margin-top:6px}
 .progbar{height:8px;background:#0f1218;border-radius:99px;margin-top:10px;overflow:hidden}.progbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-size:12px}footer a{color:var(--acc)}
+footer{max-width:860px;margin:0 auto 30px;padding:0 20px;color:var(--mut);font-size:12px}
 </style></head><body>
-<header><h1>PrintOS</h1><span>perfil de impressÃ£o inteligente</span>
+<header><h1>PrintOS</h1><span>perfil de impressão inteligente</span>
 <div class="steps"><b id="s1" class="on">1 Impressora</b><b id="s2">2 Perguntas</b><b id="s3">3 Fatiar</b></div></header>
 <main>
 
 <section id="p1" class="card">
-  <h2>Vamos comeÃ§ar</h2><p class="sub">Algumas perguntas rÃ¡pidas. Ficam salvas sÃ³ neste navegador.</p>
+  <h2>Vamos começar</h2><p class="sub">Algumas perguntas rápidas. Ficam salvas só neste navegador.</p>
   <label>Modelo da impressora</label>
   <select id="printer"><option>Creality Ender-3 V3 SE</option></select>
-  <div class="note">Por enquanto o PrintOS tem perfil completo sÃ³ para esta impressora.</div>
+  <div class="note">Por enquanto o PrintOS tem perfil completo só para esta impressora.</div>
   <div class="row"><div><label>Material usado</label><select id="material"><option>PLA</option><option>PETG</option><option>TPU</option></select></div>
   <div><label>Bico (mm)</label><select id="nozzle"><option>0.4</option></select></div></div>
-  <div class="row"><div><label>Temperatura do bico (Â°C)</label><input id="nt" type="number" min="150" max="300"></div>
-  <div><label>Temperatura da mesa (Â°C)</label><input id="bt" type="number" min="0" max="120"></div></div>
+  <div class="row"><div><label>Temperatura do bico (°C)</label><input id="nt" type="number" min="150" max="300"></div>
+  <div><label>Temperatura da mesa (°C)</label><input id="bt" type="number" min="0" max="120"></div></div>
   <div class="note" id="tnote"></div>
-  <div class="bar"><span></span><button id="btnP1">Continuar â†’</button></div>
+  <div class="bar"><span></span><button id="btnP1">Continuar →</button></div>
 </section>
 
 <section id="p2" class="card hide">
-  <h2>Como vocÃª quer a peÃ§a?</h2><p class="sub">Responda e eu monto o perfil de impressÃ£o ideal.</p>
-  <label>1. VocÃª vai dar acabamento (lixar, pintar)?</label>
-  <div class="opts" data-k="finish"><div class="opt" data-v="true">Sim<small>vai lixar / pintar</small></div><div class="opt" data-v="false">NÃ£o<small>sai pronta da impressora</small></div></div>
+  <h2>Como você quer a peça?</h2><p class="sub">Responda e eu monto o perfil de impressão ideal.</p>
+  <label>1. Você vai dar acabamento (lixar, pintar)?</label>
+  <div class="opts" data-k="finish"><div class="opt" data-v="true">Sim<small>vai lixar / pintar</small></div><div class="opt" data-v="false">Não<small>sai pronta da impressora</small></div></div>
   <label>2. Precisa ficar bem bonita?</label>
-  <div class="opts" data-k="pretty"><div class="opt" data-v="true">Sim<small>detalhe fino</small></div><div class="opt" data-v="false">NÃ£o<small>sÃ³ funcional</small></div></div>
-  <label>3. Qual a velocidade que vocÃª quer?</label>
-  <div class="opts" data-k="speed"><div class="opt" data-v="rapida">RÃ¡pida<small>menor tempo</small></div><div class="opt" data-v="normal">Normal<small>equilibrado</small></div><div class="opt" data-v="capricho">Capricho<small>mais lenta e limpa</small></div></div>
-  <label>4. Ã‰ uma peÃ§a de uso (precisa ser resistente)?</label>
-  <div class="opts" data-k="strong"><div class="opt" data-v="true">Sim<small>mais paredes</small></div><div class="opt" data-v="false">NÃ£o<small>decorativa</small></div></div>
-  <div class="bar"><button class="ghost" id="btnBack2">â† Voltar</button><button id="btnRec" disabled>Ver perfil recomendado â†’</button></div>
+  <div class="opts" data-k="pretty"><div class="opt" data-v="true">Sim<small>detalhe fino</small></div><div class="opt" data-v="false">Não<small>só funcional</small></div></div>
+  <label>3. Qual a velocidade que você quer?</label>
+  <div class="opts" data-k="speed"><div class="opt" data-v="rapida">Rápida<small>menor tempo</small></div><div class="opt" data-v="normal">Normal<small>equilibrado</small></div><div class="opt" data-v="capricho">Capricho<small>mais lenta e limpa</small></div></div>
+  <label>4. É uma peça de uso (precisa ser resistente)?</label>
+  <div class="opts" data-k="strong"><div class="opt" data-v="true">Sim<small>mais paredes</small></div><div class="opt" data-v="false">Não<small>decorativa</small></div></div>
+  <div class="bar"><button class="ghost" id="btnBack2">← Voltar</button><button id="btnRec" disabled>Ver perfil recomendado →</button></div>
 </section>
 
 <section id="p3" class="hide">
   <div class="card"><h2>Perfil recomendado</h2><p class="sub" id="ptxt"></p>
     <div class="kv" id="pkv"></div><ul class="why" id="pwhy"></ul>
-    <button class="ghost" id="btnBack3">â† Mudar respostas</button></div>
-  <div class="card"><h2>Escolha o modelo</h2><p class="sub">Abra um arquivo 3MF ou STL do seu computador. Ele Ã© processado aqui no navegador e nÃ£o Ã© enviado para nenhum servidor.</p>
-    <button id="pickFile">â¬† Abrir arquivo (.3mf / .stl)</button> <span class="note" id="fname"></span>
+    <button class="ghost" id="btnBack3">← Mudar respostas</button></div>
+  <div class="card"><h2>Escolha o modelo</h2><p class="sub">Abra um arquivo 3MF ou STL do seu computador. Ele é processado aqui no navegador e não é enviado para nenhum servidor.</p>
+    <button id="pickFile">⬆ Abrir arquivo (.3mf / .stl)</button> <span class="note" id="fname"></span>
     <input id="file" type="file" accept=".3mf,.stl" style="display:none">
     <div id="plateRow" class="hide"><label>Mesa</label><select id="plate"></select></div>
-    
     <div class="note" id="orig"></div>
     <div id="actions" class="hide">
-      <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="sup" checked style="width:auto"> Usar suportes (recomendado quando hÃ¡ balanÃ§os)</label>
-      <div style="margin-top:10px"><button class="ghost" id="btnAn">Analisar suportes e posiÃ§Ã£o</button></div>
+      <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="sup" checked style="width:auto"> Usar suportes (recomendado quando há balanços)</label>
+      <div style="margin-top:10px"><button class="ghost" id="btnAn">Analisar suportes e posição</button></div>
       <div id="analysis"></div>
       <div class="bar"><span></span><button id="btnSlice">Fatiar com este perfil</button></div>
     </div>
     <div id="result"></div></div>
 </section>
 </main>
-<footer>PrintOS usa o <a href="https://github.com/Ultimaker/CuraEngine">CuraEngine</a> (AGPL-3.0) compilado para WebAssembly via <a href="https://github.com/Cloud-CNC/cura-wasm">cura-wasm</a>. CÃ³digo-fonte deste site: <a id="src" href="https://github.com/Sky0ver21/printos-web">repositÃ³rio no GitHub</a>. Os tempos e pesos sÃ£o estimativas do fatiador; confira o G-code antes de imprimir.</footer>
+<footer>PrintOS usa o <a href="https://github.com/Ultimaker/CuraEngine">CuraEngine</a> (AGPL-3.0) compilado para WebAssembly via <a href="https://github.com/Cloud-CNC/cura-wasm">cura-wasm</a>. Código-fonte deste site: <a id="src" href="https://github.com/Sky0ver21/printos-web">repositório no GitHub</a>. Os tempos e pesos são estimativas do fatiador; confira o G-code antes de imprimir.</footer>
 <script src="app.js"></script>
 </body></html>
-
