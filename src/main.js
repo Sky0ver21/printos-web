@@ -609,12 +609,13 @@ initExtras({
   // 5 vistas da mesa (so as pecas, sem suportes); G-code importado ou valores digitados nao tem modelo 3D
   snapshots: (j, front = 0) => {
     if (!j.stl) return [];
-    const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;left:-2000px;top:0;width:640px;height:480px'; document.body.appendChild(cv);
+    const cv = document.createElement('canvas'); const k = Math.min(window.devicePixelRatio || 1, 2);   // mesma resolução (800x600) em qualquer tela
+    cv.style.cssText = `position:fixed;left:-2000px;top:0;width:${800 / k}px;height:${600 / k}px`; document.body.appendChild(cv);
     const tris = X.stlToTriangles(j.stl); for (let i = 0; i < tris.length; i += 3) { tris[i] += j.mach.w / 2; tris[i + 1] += j.mach.d / 2; }
     const v = createViewer(cv, null, {bed: [j.mach.w, j.mach.d], parts: [{tris}], layerH: j.layer, color: viewColor, onInfo: () => {}});
     const half = Math.PI / 2;
     const base = -front * half;   // gira todas as vistas conforme o lado escolhido como frente
-    const imgs = v ? v.snapshot([['Frontal', base, .08], ['Lateral direita', base - half, .08], ['Lateral esquerda', base + half, .08], ['Traseira', base + Math.PI, .08], ['Superior', base, half]]) : [];
+    const imgs = v ? v.snapshot([['Perspectiva', base + .6, .75, 1.22], ['Frontal', base, .35], ['Lateral direita', base - half, .35], ['Lateral esquerda', base + half, .35], ['Traseira', base + Math.PI, .35], ['Superior', base, half]]) : [];
     if (v) v.dispose(); cv.remove();
     return imgs;
   },

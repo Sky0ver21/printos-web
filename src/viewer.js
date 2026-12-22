@@ -266,8 +266,8 @@ export function createViewer(cv, data, opts = {}) {
     // fotos da peca para o orcamento: views = [[nome, giro, inclinacao]]
     snapshot(views) {
       const keep = {yaw: V.yaw, pitch: V.pitch, dist: V.dist, center: V.center, R: V.R, tx: V.tx, ty: V.ty};
-      Object.assign(V, {paper: true, center: cPart, R: RPart, dist: RPart * 1.8, tx: 0, ty: 0});
-      const out = views.map(([name, yaw, pitch]) => { Object.assign(V, {yaw, pitch}); draw(); return {name, src: cv.toDataURL('image/jpeg', .9)}; });
+      Object.assign(V, {paper: true, center: [cBed[0], cBed[1], cPart[2] / 2], R: RBed, dist: RBed * 1.45, tx: 0, ty: 0});   // enquadra a mesa inteira
+      const out = views.map(([name, yaw, pitch, far = 1]) => { Object.assign(V, {yaw, pitch, dist: RBed * 1.45 * far}); draw(); return {name, src: cv.toDataURL('image/jpeg', .9)}; });
       Object.assign(V, keep, {paper: false}); draw();
       return out;
     },

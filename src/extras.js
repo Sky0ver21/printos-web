@@ -1,5 +1,6 @@
 // Menu principal, historico de orcamentos, estoque de filamento, PDF do cliente, importacao de G-code e instalacao.
 // Tudo fica no proprio navegador (localStorage).
+import {quotePdf} from './pdf.js';
 import {quoteTextMesa, brl} from './quote.js';
 import {parseSliced} from './gimport.js';
 
@@ -88,23 +89,32 @@ export function initExtras(ctx) {
     if (!ctx.current()) { toast('Faça ou importe um orçamento primeiro.'); return; }
     const b = brand(); $('pdfBrand').value = b.name; $('pdfContact').value = b.contact; $('pdfDays').value = b.days; modal('mPdf', true);
   };
-  $('pdfGo').onclick = async () => {
+  // share = true: abre o compartilhar do aparelho (WhatsApp etc.); senão baixa o arquivo
+  const makePdf = async share => {
     const q = ctx.current(); if (!q) return;
     const {j, c} = q, b = {name: $('pdfBrand').value.trim() || 'Orçamento', contact: $('pdfContact').value.trim(), days: Math.max(1, parseInt($('pdfDays').value) || 7)}, client = $('pdfClient').value.trim();
     write(K_BRAND, b);
     const min = Math.round(c.minutosPedido);
     let views = [];
     try { views = ctx.snapshots(j, +$('pdfFront').value || 0); } catch (e) { toast('Não foi possível gerar as imagens; o PDF sai sem elas.'); }
-    $('printDoc').innerHTML = `<header><h1>${esc(b.name)}</h1><p>${esc(b.contact)}</p></header>
-      <h2>Orçamento de impressão 3D</h2><p>Data: ${today()} · válido por ${b.days} dia(s)${client ? '<br>Cliente: ' + esc(client) : ''}</p>
-      <table><thead><tr><th>Item</th><th>Qtd.</th><th>Valor unitário</th><th>Total</th></tr></thead><tbody><tr><td>${esc(j.base)}</td><td>${c.ordered}</td><td>${brl(c.porPeca)}</td><td>${brl(c.totalPedido)}</td></tr></tbody></table>
-      <p class="tot">Total: ${brl(c.totalPedido)}</p><p>Tempo de impressão estimado: ${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}. O prazo de entrega é combinado à parte.</p>` +
-      (views.length ? `<h3>Imagens do modelo</h3><div class="views">${views.map(v => `<figure><img src="${v.src}" alt="Vista ${v.name.toLowerCase()}"><figcaption>${v.name}</figcaption></figure>`).join('')}</div>` : '');
-    await Promise.all([...$('printDoc').querySelectorAll('img')].map(i => i.decode().catch(() => {})));
-    save({client}); modal('mPdf', false); document.body.classList.add('printdoc');
-    setTimeout(() => window.print(), 150);
+    const blob = await quotePdf({brand: b.name, contact: b.contact, views,
+      lines: [`Data: ${today()} · válido por ${b.days} dia(s)`, ...(client ? ['Cliente: ' + client] : [])],
+      head: ['Item', 'Qtd.', 'Valor unitário', 'Total'], row: [j.base, String(c.ordered), brl(c.porPeca), brl(c.totalPedido)],
+      total: 'Total: ' + brl(c.totalPedido), note: `Tempo de impressão estimado: ${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}. O prazo de entrega é combinado à parte.`});
+    const name = 'orcamento-' + (String(client || j.base).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'peca') + '.pdf';
+    save({client}); modal('mPdf', false);
+    if (share) {
+      try { await navigator.share({files: [new File([blob], name, {type: 'application/pdf'})]}); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast('PDF salvo em Downloads.');
   };
-  window.addEventListener('afterprint', () => document.body.classList.remove('printdoc'));
+  const pdfRun = share => makePdf(share).catch(() => toast('Não foi possível gerar o PDF.'));
+  $('pdfGo').onclick = () => pdfRun(false);
+  $('pdfShare').onclick = () => pdfRun(true);
+  $('pdfShare').hidden = !(navigator.canShare && navigator.canShare({files: [new File([''], 'a.pdf', {type: 'application/pdf'})]}));
   $('qsave').onclick = () => { if (save()) toast('Orçamento salvo no histórico.'); };
 
   /* ---------- orcamento sem fatiar aqui: G-code pronto ou digitado ---------- */
