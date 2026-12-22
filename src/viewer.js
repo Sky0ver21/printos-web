@@ -150,6 +150,7 @@ export function createViewer(cv, data, opts = {}) {
   const catPal = new Float32Array(30);
   LEGEND.forEach((c2, i) => catPal.set(c2.color, i * 3));
   catPal.set([.11, .125, .16], 8 * 3); catPal.set([.26, .29, .36], 9 * 3);   // placa e grade
+  const paperPal = catPal.slice(); paperPal.set([.84, .85, .87], 8 * 3); paperPal.set([.68, .7, .74], 9 * 3);   // mesa clara para o PDF
 
   // mesa: placa em faixas de 10 mm (as emendas viram a grade) + moldura. seg(x1,y1,x2,y2, z, cor, largura, altura)
   const bed = [];
@@ -203,7 +204,7 @@ export function createViewer(cv, data, opts = {}) {
     V.dirty = false;
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    gl.viewport(0, 0, w, h); gl.clearColor(.043, .055, .078, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    gl.viewport(0, 0, w, h); if (V.paper) gl.clearColor(.95, .955, .96, 1); else gl.clearColor(.043, .055, .078, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     const cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch), R = V.R, c = V.center;
     const Rz = new Float32Array([cy, sy, 0, 0, -sy, cy, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     const Rx = new Float32Array([1, 0, 0, 0, 0, sp, -cp, 0, 0, cp, sp, 0, 0, 0, 0, 1]);
@@ -211,7 +212,7 @@ export function createViewer(cv, data, opts = {}) {
     const P = new Float32Array([f / a, 0, 0, 0, 0, f, 0, 0, 0, 0, q, -1, 0, 0, r, 0]);
     const RR = mul(Rx, Rz), M = mul(P, mul(tr(V.tx, V.ty, -V.dist), mul(RR, tr(-c[0], -c[1], -c[2])))), N3 = new Float32Array([RR[0], RR[1], RR[2], RR[4], RR[5], RR[6], RR[8], RR[9], RR[10]]);
     // mesa + trajetos (fitas instanciadas)
-    gl.useProgram(pg); gl.uniformMatrix4fv(uM, false, M); gl.uniformMatrix3fv(uNM, false, N3);
+    gl.useProgram(pg); gl.uniform3fv(uPal, V.paper ? paperPal : catPal); gl.uniformMatrix4fv(uM, false, M); gl.uniformMatrix3fv(uNM, false, N3);
     gl.disableVertexAttribArray(1); gl.enableVertexAttribArray(1); attribs(true);
     gl.bindBuffer(gl.ARRAY_BUFFER, tplBuf); gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
@@ -262,6 +263,14 @@ export function createViewer(cv, data, opts = {}) {
     setCategory(k, b) { V.vis[k] = b; req(); },
     setMode(m) { if (m === 'model' && !meshes.length) return; V.mode = m; info(); req(); },
     setColor(rgb) { V.color = rgb; req(); },
+    // fotos da peca para o orcamento: views = [[nome, giro, inclinacao]]
+    snapshot(views) {
+      const keep = {yaw: V.yaw, pitch: V.pitch, dist: V.dist, center: V.center, R: V.R, tx: V.tx, ty: V.ty};
+      Object.assign(V, {paper: true, center: cPart, R: RPart, dist: RPart * 1.8, tx: 0, ty: 0});
+      const out = views.map(([name, yaw, pitch]) => { Object.assign(V, {yaw, pitch}); draw(); return {name, src: cv.toDataURL('image/jpeg', .9)}; });
+      Object.assign(V, keep, {paper: false}); draw();
+      return out;
+    },
     // desenha cada modo sem a mesa de fundo contar e mede quanto da tela foi preenchido
     selfCheck() {
       const keep = V.mode, out = {};

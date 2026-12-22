@@ -88,15 +88,19 @@ export function initExtras(ctx) {
     if (!ctx.current()) { toast('Faça ou importe um orçamento primeiro.'); return; }
     const b = brand(); $('pdfBrand').value = b.name; $('pdfContact').value = b.contact; $('pdfDays').value = b.days; modal('mPdf', true);
   };
-  $('pdfGo').onclick = () => {
+  $('pdfGo').onclick = async () => {
     const q = ctx.current(); if (!q) return;
     const {j, c} = q, b = {name: $('pdfBrand').value.trim() || 'Orçamento', contact: $('pdfContact').value.trim(), days: Math.max(1, parseInt($('pdfDays').value) || 7)}, client = $('pdfClient').value.trim();
     write(K_BRAND, b);
     const min = Math.round(c.minutosPedido);
+    let views = [];
+    try { views = ctx.snapshots(j, +$('pdfFront').value || 0); } catch (e) { toast('Não foi possível gerar as imagens; o PDF sai sem elas.'); }
     $('printDoc').innerHTML = `<header><h1>${esc(b.name)}</h1><p>${esc(b.contact)}</p></header>
       <h2>Orçamento de impressão 3D</h2><p>Data: ${today()} · válido por ${b.days} dia(s)${client ? '<br>Cliente: ' + esc(client) : ''}</p>
       <table><thead><tr><th>Item</th><th>Qtd.</th><th>Valor unitário</th><th>Total</th></tr></thead><tbody><tr><td>${esc(j.base)}</td><td>${c.ordered}</td><td>${brl(c.porPeca)}</td><td>${brl(c.totalPedido)}</td></tr></tbody></table>
-      <p class="tot">Total: ${brl(c.totalPedido)}</p><p>Tempo de impressão estimado: ${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}. O prazo de entrega é combinado à parte.</p>`;
+      <p class="tot">Total: ${brl(c.totalPedido)}</p><p>Tempo de impressão estimado: ${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}. O prazo de entrega é combinado à parte.</p>` +
+      (views.length ? `<h3>Imagens do modelo</h3><div class="views">${views.map(v => `<figure><img src="${v.src}" alt="Vista ${v.name.toLowerCase()}"><figcaption>${v.name}</figcaption></figure>`).join('')}</div>` : '');
+    await Promise.all([...$('printDoc').querySelectorAll('img')].map(i => i.decode().catch(() => {})));
     save({client}); modal('mPdf', false); document.body.classList.add('printdoc');
     setTimeout(() => window.print(), 150);
   };

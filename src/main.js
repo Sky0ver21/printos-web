@@ -606,6 +606,18 @@ $('btnClearFile').onclick = () => {
 fixLabels(); initOpts();
 initExtras({
   show, toast, modal,
+  // 5 vistas da mesa (so as pecas, sem suportes); G-code importado ou valores digitados nao tem modelo 3D
+  snapshots: (j, front = 0) => {
+    if (!j.stl) return [];
+    const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;left:-2000px;top:0;width:640px;height:480px'; document.body.appendChild(cv);
+    const tris = X.stlToTriangles(j.stl); for (let i = 0; i < tris.length; i += 3) { tris[i] += j.mach.w / 2; tris[i + 1] += j.mach.d / 2; }
+    const v = createViewer(cv, null, {bed: [j.mach.w, j.mach.d], parts: [{tris}], layerH: j.layer, color: viewColor, onInfo: () => {}});
+    const half = Math.PI / 2;
+    const base = -front * half;   // gira todas as vistas conforme o lado escolhido como frente
+    const imgs = v ? v.snapshot([['Frontal', base, .08], ['Lateral direita', base - half, .08], ['Lateral esquerda', base + half, .08], ['Traseira', base + Math.PI, .08], ['Superior', base, half]]) : [];
+    if (v) v.dispose(); cv.remove();
+    return imgs;
+  },
   goStep: go,
   openFile: () => { if (rec) { show(4); $('file').click(); } else { show(S.done ? 2 : 1); toast('Escolha a impressora e o perfil; depois envie o arquivo.'); } },
   current: () => curQuote,
