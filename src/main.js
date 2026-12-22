@@ -12,6 +12,7 @@ import {MACHINES, machineById, idealName} from './machines.js';
 import * as A from './account.js';
 import * as X from './exporter.js';
 import JSZip from 'jszip';
+import {initExtras} from './extras.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -28,7 +29,8 @@ const getMachines = () => S.machines.map(id => resolve(machineById(id)));
 let viewMode = 'model', viewColor = FILAMENT_COLORS[0][1], ans = {}, rec = null, model = null, plates = [], trisCache = new Map(), CAND = [], selRot = null, viewer = null, jobs = [], cur = -1;
 
 const TAB_OF = {1: 1, 2: 2, 3: 2, 4: 3, 5: 4, 6: 5};
-let maxTab = 1, pendingFile = null;
+let maxTab = 1, pendingFile = null, curQuote = null;
+const manual = [];   // orcamentos de G-code importado ou digitados (sem fatiar aqui)
 function show(n) {
   for (let i = 1; i <= 6; i++) $('p' + i).classList.toggle('hide', i !== n);
   maxTab = Math.max(maxTab, TAB_OF[n]);
@@ -456,11 +458,11 @@ const getQ = () => Object.assign({}, DEFAULT_QUOTE, S.quote || {});
 function closeQ() { if (qView) { qView.dispose(); qView = null; } }
 const QF = [['kg', 'Filamento (R$/kg)'], ['kwh', 'Energia (R$/kWh)'], ['watts', 'Consumo médio (W)'], ['hora', 'Máquina (R$/hora)'], ['falha', 'Falhas/perdas (%)'], ['fixo', 'Extras por peça (R$): embalagem, argola...'], ['mao', 'Seu trabalho por peça (min): limpar, lixar'], ['horaTrab', 'Sua hora de trabalho (R$)'], ['taxa', 'Taxa do canal de venda (%)'], ['taxaFixa', 'Taxa fixa por peça vendida (R$)']];
 const setQ = (k, v) => { const q = getQ(); q[k] = v; S.quote = q; saveS(); drawQuote(); };
-const okJobs = () => jobs.filter(j => j.ok);
+const okJobs = () => [...jobs.filter(j => j.ok), ...manual];
 function renderQuoteScreen() {
   const ok = okJobs();
   $('qEmpty').classList.toggle('hide', ok.length > 0); $('qBody').classList.toggle('hide', !ok.length);
-  if (!ok.length) return;
+  if (!ok.length) { curQuote = null; return; }
   if (qSel >= ok.length || qSel < 0) qSel = 0;
   if (!$('qInputs').children.length) {
     $('qInputs').innerHTML = QF.map(([k, l]) => `<div><label style="margin:8px 0 4px;font-size:13px">${l}</label><input data-q="${k}" type="number" step="any" min="0"></div>`).join('');
@@ -491,6 +493,7 @@ function drawQuote() {
     rows.map((r, i) => `<tr class="qrow ${i === qSel ? 'cur' : ''}" data-i="${i}"><td><b>${esc(title(r.j))}</b></td><td>${fm(r.j.minutes)}</td><td>${brl(r.c.custoPeca)}</td><td><b>${brl(r.c.porPeca)}</b></td></tr>`).join('');
   document.querySelectorAll('#qPick [data-i], #qTable .qrow').forEach(el => el.onclick = () => { qSel = +el.dataset.i; drawQuote(); drawQuoteView(); });
   const {j, c} = rows[qSel];
+  curQuote = {j, c};
   $('qTotal').textContent = brl(c.totalPedido);
   $('qPer').textContent = `${c.ordered} peça(s) × ${brl(c.porPeca)}`;
   $('qProfit').textContent = `Seu custo ${brl(c.custoPedido)} · ${c.taxaPedido ? 'taxas ' + brl(c.taxaPedido) + ' · ' : ''}seu lucro ${brl(c.lucroPedido)} · ${dur(c.minutosPedido)} de impressão`;
@@ -508,7 +511,7 @@ function drawQuote() {
 }
 // a previa 3D so e criada quando o usuario abre a secao
 function drawQuoteView() {
-  closeQ(); const j = okJobs()[qSel]; if (!j || !$('qViewBox').open) return;
+  closeQ(); const j = okJobs()[qSel]; $('qViewBox').classList.toggle('hide', !j || !!j.manual); if (!j || j.manual || !$('qViewBox').open) return;
   { const c = $('qCv'), n = c.cloneNode(false); c.replaceWith(n); }
   const tris = X.stlToTriangles(j.stl); for (let i = 0; i < tris.length; i += 3) { tris[i] += j.mach.w / 2; tris[i + 1] += j.mach.d / 2; }
   qView = createViewer($('qCv'), null, {bed: [j.mach.w, j.mach.d], parts: [{tris}], layerH: j.layer, startView: 'bed', color: viewColor, onInfo: () => {}});
@@ -594,7 +597,6 @@ $('btnGoPiece').onclick = () => go(3);
 $('btnBack5').onclick = () => show(4);
 $('btnToQuote').onclick = () => show(6);
 $('btnBack6').onclick = () => show(5);
-$('btnPrintQ').onclick = () => window.print();
 $('btnNew').onclick = () => { resetResult(); jobs = []; cur = -1; show(4); toast('Pronto para uma nova simulação.'); };
 $('btnRestore').onclick = () => { if (!rec) return; fillFields(); writeExtras(null); writeSup(null); $('suptype').value = ans.support || 'tree'; syncSup(); $('profSel').value = ''; toast('Valores recomendados restaurados.'); };
 $('btnClearFile').onclick = () => {
@@ -602,6 +604,14 @@ $('btnClearFile').onclick = () => {
   $('fname').textContent = ''; $('orig').textContent = ''; $('analysis').innerHTML = ''; $('actions').classList.add('hide'); $('plateRow').classList.add('hide'); $('btnClearFile').classList.add('hide'); toast('Arquivo removido.');
 };
 fixLabels(); initOpts();
+initExtras({
+  show, toast, modal,
+  goStep: go,
+  openFile: () => { if (rec) { show(4); $('file').click(); } else { show(S.done ? 2 : 1); toast('Escolha a impressora e o perfil; depois envie o arquivo.'); } },
+  current: () => curQuote,
+  addManual: j => { manual.push({...j, ok: true, manual: true, layer: 0.2, plate: 'm' + manual.length, plateName: j.base, mach: {id: 'manual', custom: true, name: j.base, w: 220, d: 220}}); qSel = okJobs().length - 1; const q = getQ(); q.qtd = 0; S.quote = q; saveS(); show(6); },
+  quoteParam: (k, v) => { setQ(k, v); const i = document.querySelector('[data-q=' + k + ']'); if (i) i.value = v; }
+});
 show(S.done ? 2 : 1);
 if (location.hash === '#login' && !A.status()) openAuth('in');
 if (location.hash === '#receber') {
