@@ -1,365 +1,149 @@
-﻿<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>PrintOS — perfil de impressão 3D</title>
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>PrintOS — do arquivo 3D ao preço de venda</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0B0B0C"><meta name="color-scheme" content="dark">
-<meta name="description" content="Recomenda o perfil de impressão 3D, mostra suportes e camadas críticas e fatia direto no navegador. Seus arquivos não saem do seu computador.">
+<meta name="description" content="Escolha o perfil, fatie no navegador, confira suportes e camadas e saiba quanto cobrar. Sem instalar nada: seu arquivo 3D não sai do seu aparelho.">
 <style>
-@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/JetBrainsMono-400.woff2) format('woff2')}
-@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/JetBrainsMono-600.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:600;font-display:swap;src:url(fonts/JetBrainsMono-600.woff2) format('woff2')}
 @font-face{font-family:'Poppins';font-style:italic;font-weight:500;font-display:swap;src:url(fonts/Poppins-500i.woff2) format('woff2')}
 @font-face{font-family:'Poppins';font-style:italic;font-weight:600;font-display:swap;src:url(fonts/Poppins-600i.woff2) format('woff2')}
 @font-face{font-family:'Poppins';font-style:italic;font-weight:800;font-display:swap;src:url(fonts/Poppins-800i.woff2) format('woff2')}
 @font-face{font-family:'Poppins';font-style:italic;font-weight:900;font-display:swap;src:url(fonts/Poppins-900i.woff2) format('woff2')}
-/* ===== PrintOS · sistema de design (identidade SYCK / CKYS: onix, cafe, bronze, patina; Poppins italico) ===== */
-:root{
-  --bg:#0B0B0C;--bg2:#24170F;--card:#18171A;--card2:#1F1D21;--field:#0F0E10;--line:#2E2A2D;--line2:#3A3433;
-  --tx:#FFFFFF;--sub:rgba(255,255,255,.80);--mut:#A9A097;
-  --acc:#C47F3A;--acc-hi:#E3AE74;--acc-lo:#94592A;--acc-bg:#2A1B10;
-  --pat:#3FB8A8;--pat-lo:#1F6F66;--pat-bg:#0F2623;--sand:#EFE7DC;
-  --ok:#3FB8A8;--warn:#E3AE74;--bad:#E0706A;--bad-bg:#2B1514;
-  --r:12px;--r-sm:9px;--sh:0 1px 0 #ffffff08 inset,0 10px 30px #0008;
-  --f-t:'Poppins',system-ui,sans-serif;--f-m:'JetBrains Mono',ui-monospace,Consolas,monospace;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;color-scheme:dark}
-body{margin:0;color:var(--sub);font:italic 500 15px/1.6 var(--f-t);background:var(--bg) radial-gradient(900px 420px at 88% -8%,#2a1a0f 0,transparent 65%) no-repeat fixed;min-height:100vh}
-a{color:var(--acc-hi)}a:hover{color:#fff}
-h1,h2,h3,h4{font-family:var(--f-t);font-style:italic;color:var(--tx);margin:0}
-h2{font-weight:900;font-size:22px;line-height:1.15;text-transform:uppercase;letter-spacing:-.01em;margin-bottom:6px}
-h3{font-weight:800}
-.eyebrow{display:block;font-weight:600;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--acc);margin-bottom:6px}
-p.sub{margin:0 0 18px;color:var(--mut);max-width:62ch}
-.mono,.kv b,.qtable td,.qtable th,.badge,.mach span,.quota b,#bedInfo b{font-family:var(--f-m);font-style:normal}
-:focus-visible{outline:2px solid var(--acc-hi);outline-offset:2px;border-radius:6px}
-:focus:not(:focus-visible){outline:none}
-.skip{position:absolute;left:-999px;top:8px;background:var(--acc);color:#0B0B0C;padding:10px 16px;border-radius:8px;z-index:100;font-weight:700}.skip:focus{left:8px}
-.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
-.hide{display:none!important}
-/* cabecalho */
-header{position:sticky;top:0;z-index:30;background:#0b0b0cee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--tx)}
-.brand svg{width:46px;height:auto}
-.brand b{display:block;font-weight:900;font-size:22px;line-height:1;letter-spacing:-.02em}
-.brand small{display:block;font-weight:600;font-size:9.5px;letter-spacing:.28em;text-transform:uppercase;color:var(--pat);margin-top:4px}
-.steps{display:flex;gap:0;margin-left:auto;flex-wrap:nowrap}
-.step{display:inline-flex;align-items:center;gap:8px;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:10px 9px;min-height:44px;font:italic 600 13px var(--f-t);cursor:pointer;border-radius:8px 8px 0 0}
-.step .n{font:600 11px var(--f-m);font-style:normal;width:22px;height:22px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:6px;color:var(--mut)}
-.step:hover{color:var(--tx);background:#ffffff08}
-.step[aria-current=step]{color:var(--tx);border-bottom-color:var(--acc)}.step[aria-current=step] .n{background:var(--acc);border-color:var(--acc);color:#0B0B0C}
-.step.done .n{border-color:var(--pat);color:var(--pat)}
-.acct{display:flex;gap:8px;align-items:center}
-main{max-width:920px;margin:28px auto 40px;padding:0 20px}
-section{animation:in .25s ease-out}
-@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.card{background:linear-gradient(180deg,#1c1a1d,#18171A);border:1px solid var(--line);border-radius:16px;padding:26px;margin-bottom:18px;box-shadow:var(--sh)}
-/* formularios */
-label{display:block;font-weight:600;color:var(--tx);font-size:14px;margin:16px 0 6px}
-input,select{width:100%;min-height:44px;padding:10px 12px;background:var(--field);border:1px solid var(--line2);border-radius:var(--r-sm);color:var(--tx);font:italic 500 15px var(--f-t)}
-input[type=number],input[type=password],input[type=email]{font-style:normal}
-input::placeholder{color:#6f6862}
-input:hover,select:hover{border-color:#5a4d44}
-input:focus,select:focus{border-color:var(--acc-hi);outline:2px solid #e3ae7455;outline-offset:0}
-input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
-input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--acc)}
-input[type=checkbox],input[type=radio]{width:18px;min-height:18px;height:18px}
-input[type=range]{min-height:28px;padding:0}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px}
-.row4{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 14px}
-.row4 label{margin:12px 0 4px;font-size:13px}
-.opts{display:flex;gap:10px;flex-wrap:wrap}
-.opt{flex:1;min-width:150px;min-height:56px;padding:12px 14px;border:1px solid var(--line2);border-radius:var(--r);background:var(--field);cursor:pointer;text-align:center;font-weight:700;color:var(--tx);transition:border-color .15s,background .15s}
-.opt:hover{border-color:var(--acc-lo)}
-.opt small{display:block;color:var(--mut);font-weight:500;font-size:12px}
-.opt.sel{border-color:var(--acc);background:var(--acc-bg);box-shadow:0 0 0 1px var(--acc) inset}
-/* botoes */
-button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:var(--acc);color:#0B0B0C;border:0;padding:10px 26px;font:italic 700 14px var(--f-t);cursor:pointer;text-decoration:none;
-  clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%);transition:background .15s,transform .1s}
-button:hover:not(:disabled){background:var(--acc-hi)}button:active:not(:disabled){transform:translateY(1px)}
-button:focus-visible{clip-path:none;border-radius:10px;outline-offset:3px}
-button.ghost{background:transparent;color:var(--sub);box-shadow:0 0 0 1px var(--line2) inset;clip-path:none;border-radius:10px;padding:10px 18px}
-button.ghost:hover:not(:disabled){background:#ffffff0d;box-shadow:0 0 0 1px var(--acc-lo) inset;color:var(--tx)}
-button.ghost.on,button.seg.on{background:var(--acc-bg);color:var(--acc-hi);box-shadow:0 0 0 1px var(--acc) inset}
-button.danger{background:transparent;color:var(--bad);box-shadow:0 0 0 1px #6b2d2a inset;clip-path:none;border-radius:10px}button.danger:hover:not(:disabled){background:var(--bad-bg)}
-button.sm{min-height:36px;padding:6px 14px;font-size:13px}
-button.icon{min-width:44px;padding:8px;clip-path:none;border-radius:10px}
-button:disabled{opacity:.45;cursor:not-allowed}
-button.loading{cursor:progress;position:relative;color:transparent}button.loading:after{content:'';position:absolute;width:18px;height:18px;border:2px solid #0B0B0C;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-.bar{display:flex;gap:10px;margin-top:24px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.bar>div{display:flex;gap:10px;flex-wrap:wrap}
-.chipu{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line2);border-radius:99px;padding:6px 14px;min-height:40px;font:italic 600 13px var(--f-t);color:var(--tx);cursor:pointer;clip-path:none}
-.chipu:hover:not(:disabled){background:var(--card2)}.chipu b{color:var(--acc-hi);font-weight:700}
-/* dados */
-.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
-.kv div{background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:11px 14px}
-.kv small{display:block;color:var(--mut);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
-.kv b{font-size:17px;color:var(--tx);font-weight:600;display:block;margin-top:2px}
-ul.why{margin:8px 0;padding-left:20px;color:var(--mut)}
-.note{color:var(--mut);font-size:13px;margin-top:6px;line-height:1.5}
-.res{border-radius:var(--r);padding:16px;margin-top:14px;border:1px solid var(--line);background:#141315}
-.res.ok{border-color:var(--pat-lo);background:var(--pat-bg)}.res.sus{border-color:#6e5230;background:#221a10}.res.err{border-color:#7a3633;background:var(--bad-bg)}
-.progbar{height:8px;background:var(--field);border-radius:99px;margin-top:10px;overflow:hidden}.progbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc-lo),var(--acc-hi));transition:width .2s}
-.badge{display:inline-block;background:var(--acc-bg);color:var(--acc-hi);border:1px solid #5a3a1c;border-radius:6px;padding:1px 8px;font-size:10.5px;font-weight:600;margin-left:6px;letter-spacing:.04em;vertical-align:2px;text-transform:uppercase}
-.badge.ok{background:var(--pat-bg);color:#7fe0d1;border-color:var(--pat-lo)}
-.lock{border:1px dashed var(--acc-lo);border-radius:var(--r);padding:16px;background:#1b130c;margin-top:12px}
-details.adv{margin-top:14px;border:1px solid var(--line);border-radius:var(--r);padding:0 16px;background:#141315}
-details.adv>summary{cursor:pointer;font-weight:700;color:var(--tx);min-height:48px;display:flex;align-items:center;gap:8px;list-style:none}
-details.adv>summary::-webkit-details-marker{display:none}
-details.adv>summary:before{content:'';width:8px;height:8px;border-right:2px solid var(--acc);border-bottom:2px solid var(--acc);transform:rotate(-45deg);transition:transform .15s;flex:none}
-details.adv[open]>summary:before{transform:rotate(45deg)}
-details.adv[open]{padding-bottom:16px}
-.quota{font-size:13px;color:var(--mut)}.quota b{color:var(--tx)}
-/* impressoras */
-.mach{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.mach span{background:var(--field);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;color:var(--mut)}
-.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:8px}
-.mgrid .mg{margin:0;font-weight:600;font-size:13px;color:var(--sub);display:flex;gap:10px;align-items:center;background:var(--field);border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px;min-height:44px;cursor:pointer}
-.mgrid .mg:hover{border-color:var(--acc-lo)}.mgrid .mg.sel{border-color:var(--acc);background:var(--acc-bg);color:var(--tx)}
-.mgrid .mb{grid-column:1/-1;font:600 11px var(--f-t);color:var(--acc);text-transform:uppercase;letter-spacing:.2em;margin-top:12px;border-bottom:1px solid var(--line);padding-bottom:6px}
-/* resultados */
-.jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
-.job{border:1px solid var(--line);border-radius:var(--r);padding:14px;background:#141315}.job.cur{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}.job.bad{border-color:#7a3633}
-.job h4{margin:0 0 6px;font-size:14px;font-weight:700}.job .kv{margin:8px 0;grid-template-columns:1fr 1fr}.job button{margin:4px 6px 0 0}
-.fmts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:10px}
-.fmts button{justify-content:flex-start;text-align:left;flex-direction:column;align-items:flex-start;background:var(--field);box-shadow:0 0 0 1px var(--line2) inset;color:var(--tx);clip-path:none;border-radius:10px}.fmts button:hover:not(:disabled){background:var(--card2)}.fmts small{display:block;font-weight:500;color:var(--mut);font-size:12px}
-.vbtns{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center}
-.swatches{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}.swatches:before{content:'Cor do filamento:';font-size:12px;color:var(--mut);margin-right:4px}
-.sw{width:28px;height:28px;min-height:28px;border-radius:50%;box-shadow:0 0 0 2px #fff3;padding:0;clip-path:none}.sw:hover:not(:disabled){box-shadow:0 0 0 2px var(--acc-hi)}
-.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:12px}
-.chip{display:flex;gap:10px;align-items:flex-start;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;margin:0;font-weight:500;color:var(--sub)}
-.chip input{margin-top:3px}.chip i{width:14px;height:14px;border-radius:4px;flex:none;margin-top:3px;box-shadow:0 0 0 1px #0006 inset}
-.chip b{font-size:13px;color:var(--tx)}.chip small{display:block;color:var(--mut);font-size:12px;line-height:1.35;font-weight:500}.chip em{color:var(--mut);font-style:normal;font-family:var(--f-m);font-size:12px;float:right}
-canvas{outline-offset:2px}
-/* tabela do orcamento */
-.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
-.qtable{width:100%;border-collapse:collapse;font-size:13px}
-.qtable th{color:var(--mut);font-family:var(--f-t)!important;font-style:italic!important;font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-align:right;padding:10px 12px;background:#141315;white-space:nowrap}
-.qtable td{padding:12px;text-align:right;border-top:1px solid var(--line);white-space:nowrap;color:var(--tx)}
-.qtable th:first-child,.qtable td:first-child{text-align:left;white-space:normal;font-family:var(--f-t);font-style:italic}
-.qtable tr.qrow{cursor:pointer}.qtable tr.qrow:hover{background:#ffffff08}.qtable tr.cur{background:var(--acc-bg);box-shadow:3px 0 0 var(--acc) inset}
-/* calculadora de orcamento */
-.qlab{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:0 0 8px}
-.qpick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px}
-.qpick button{flex:none;text-align:left;background:var(--field);color:var(--sub);box-shadow:0 0 0 1px var(--line2) inset;clip-path:none;border-radius:10px;padding:10px 14px;line-height:1.35}
-.qpick button.on{background:var(--acc-bg);box-shadow:0 0 0 2px var(--acc) inset;color:var(--tx)}
-.qpick small{display:block;color:var(--mut);font-weight:500}
-.qhero{border:1px solid var(--pat-lo);background:var(--pat-bg);border-radius:16px;padding:22px;text-align:center;margin:8px 0 18px}
-.qhero>small{color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.08em}
-.qtotal{font:600 46px/1.15 var(--f-m);color:#7fe0d1;margin:4px 0}
-.qper{color:var(--tx);font-weight:600}
-.qprofit{color:var(--mut);font-size:13px;margin:4px 0 14px}
-.qctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-bottom:14px}
-.stepper{display:flex;gap:8px}.stepper button{min-width:52px;font-size:22px;clip-path:none;border-radius:10px}.stepper input{text-align:center;font-size:20px;min-width:0}
-.qchips{display:flex;gap:6px;flex-wrap:wrap}.qchips button{flex:1;min-width:64px;clip-path:none;border-radius:10px}
-.qbreak{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)}.qbreak.sum{font-weight:700;color:var(--tx)}
-@media(min-width:721px){.qpick{flex-wrap:wrap;overflow:visible}}
-/* planos e janelas */
-.modal{position:fixed;inset:0;background:#000000cc;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto;z-index:50}
-.mbox{background:var(--card);border:1px solid var(--line2);border-radius:18px;padding:28px;width:100%;max-width:900px;position:relative;box-shadow:0 30px 80px #000}
-.mbox.sm{max-width:440px}
-.mx{position:absolute;right:12px;top:12px;background:transparent;color:var(--mut);font-size:22px;padding:4px;min-width:44px;clip-path:none;border-radius:10px}.mx:hover:not(:disabled){background:#ffffff10;color:#fff}
-.tabs{display:flex;gap:8px;margin:12px 0}.tabs button{flex:1;background:var(--field);color:var(--mut);box-shadow:0 0 0 1px var(--line2) inset;clip-path:none;border-radius:10px}.tabs button.on{background:var(--acc);color:#0B0B0C;box-shadow:none}
-.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:16px}
-.plan{border:1px solid var(--line2);border-radius:16px;padding:20px;background:#141315;display:flex;flex-direction:column}
-.plan.cur{border-color:var(--pat)}.plan.hot{border-color:var(--acc);background:linear-gradient(180deg,#24170F,#141315)}
-.plan h3{margin:0;text-transform:uppercase;font-weight:900;font-size:17px}.plan .pr{font:600 28px var(--f-m);font-style:normal;margin:8px 0;color:var(--tx)}.plan .pr small{font:500 13px var(--f-t);color:var(--mut)}
-.plan ul{padding-left:18px;margin:8px 0 16px;color:var(--mut);font-size:13px;flex:1}.plan li{margin:5px 0}
-/* marca / rodape */
-footer{max-width:920px;margin:0 auto;padding:24px 20px 40px;color:var(--mut);font-size:12px;border-top:1px solid var(--line)}
-footer .fb{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var(--sub);font-weight:600}footer .fb svg{width:30px}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--sand);color:#0B0B0C;padding:12px 20px;border-radius:10px;font-weight:700;z-index:80;box-shadow:0 10px 30px #000a;max-width:90vw}
-#toast:empty{display:none}
-/* mobile: navegacao inferior (polegar) */
-@media(max-width:720px){
-  header{padding:10px 14px;backdrop-filter:none;background:#0b0b0c}.brand svg{width:38px}.brand b{font-size:19px}
-  .acct{margin-left:auto}
-  .steps{position:fixed;left:0;right:0;bottom:0;margin:0;background:#0b0b0cf2;backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:40;justify-content:space-around;gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
-  .step{flex-direction:column;gap:2px;padding:6px 2px;font-size:10px;letter-spacing:-.01em;border-bottom:0;border-top:2px solid transparent;flex:1;border-radius:0}
-  .step[aria-current=step]{border-top-color:var(--acc);border-bottom-color:transparent}
-  body{padding-bottom:76px}main{margin-top:18px;padding:0 12px}.card{padding:18px}
-  .row{grid-template-columns:1fr}h2{font-size:19px}#toast{bottom:96px}
-}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-@media print{
-  body{background:#fff!important;color:#000!important;padding:0}header,.steps,footer,.bar,#toast,details,#qCv,.no-print,#qInputs{display:none!important}
-  section{display:none!important}#p6{display:block!important}
-  #qPickBox{display:none}.qhero{background:#fff!important;border-color:#bbb}.qtotal,.qper{color:#000!important}
-  .card,.res,.kv div{background:#fff!important;border:1px solid #bbb!important;box-shadow:none!important;color:#000!important}
-  h2,h3,b,td,th,.kv b{color:#000!important}.kv small,.note,p.sub{color:#444!important}
-  .tw{overflow:visible}.qtable th{background:#eee!important}
-}
+:root{--bg:#0B0B0C;--card:#18171A;--line:#2E2A2D;--tx:#fff;--sub:rgba(255,255,255,.8);--mut:#A9A097;--acc:#C47F3A;--acc-hi:#E3AE74;--pat:#3FB8A8;--pat-bg:#0F2623;--sand:#EFE7DC}
+*{box-sizing:border-box}html{scroll-behavior:smooth;color-scheme:dark;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--sub);font:italic 500 16px/1.6 'Poppins',system-ui,sans-serif}
+a{color:var(--acc-hi)}img{max-width:100%;height:auto;display:block}
+h1,h2,h3{color:var(--tx);margin:0;line-height:1.15}
+h1{font-weight:900;font-size:clamp(32px,6vw,56px);text-transform:uppercase;letter-spacing:-.015em}
+h2{font-weight:900;font-size:clamp(23px,3.6vw,34px);text-transform:uppercase;text-align:center}
+h3{font-weight:800;font-size:17px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+section{padding:64px 0}.lead{text-align:center;color:var(--mut);max-width:640px;margin:12px auto 32px}
+nav{position:sticky;top:0;z-index:10;background:#0b0b0cf5;border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;min-height:68px}
+.brand{display:flex;gap:10px;align-items:center;color:var(--tx);text-decoration:none;font-weight:900;font-size:21px;margin-right:auto}.brand svg{width:40px}
+nav .lk{color:var(--sub);text-decoration:none;font-size:14px}nav .lk:hover{color:#fff}
+.btn{display:inline-block;background:var(--acc);color:#0B0B0C;font-weight:800;text-decoration:none;border-radius:10px;padding:13px 24px;border:2px solid var(--acc);cursor:pointer;font-family:inherit;font-style:italic;font-size:15px}
+.btn:hover{background:var(--acc-hi);border-color:var(--acc-hi)}
+.btn.line{background:transparent;color:var(--tx);border-color:var(--line)}.btn.line:hover{border-color:var(--acc)}
+nav .btn{padding:8px 16px;font-size:14px}
+a:focus-visible,.drop:focus-visible,summary:focus-visible{outline:3px solid var(--pat);outline-offset:2px}
+.hero{background:radial-gradient(800px 420px at 80% 0,#2a1a0f,transparent 70%)}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center}
+.eyebrow{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--acc);font-weight:600}
+.hero p{font-size:18px;color:var(--mut)}.ctas{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 8px}
+.shot{border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 30px 80px #000}
+.shot p{margin:0;padding:10px 16px;background:var(--card);font-size:13px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.num{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+.num b{font:600 44px 'JetBrains Mono',monospace;color:var(--pat);display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}.box p{margin:8px 0 0;color:var(--mut);font-size:14px}
+.steps{list-style:none;padding:0;max-width:760px;margin:0 auto;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:12px}
+.steps li:before{content:counter(s,decimal-leading-zero);font:600 24px 'JetBrains Mono',monospace;color:var(--acc)}
+.steps p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:16px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}th,td{padding:13px 16px;border-bottom:1px solid var(--line);text-align:center}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);background:#141315;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+td:nth-child(2){background:var(--pat-bg);color:#7fe0d1;font-weight:800}
+.plan{display:flex;flex-direction:column}.plan.hot{border-color:var(--acc)}.plan .pr{font:600 32px 'JetBrains Mono',monospace;color:var(--tx);margin:8px 0}
+.plan ul{padding-left:18px;color:var(--mut);font-size:14px;flex:1}.plan .btn{text-align:center}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;max-width:760px;margin:0 auto 10px}
+summary{cursor:pointer;color:var(--tx);font-weight:800}details p{color:var(--mut);margin:10px 0 0;font-size:15px}
+.drop{display:block;max-width:760px;margin:0 auto;border:2px dashed var(--acc);border-radius:20px;padding:44px 20px;text-align:center;cursor:pointer;background:#1a120b}
+.drop.over,.drop:hover{background:#2a1b10}.drop b{display:block;color:var(--tx);font-size:21px;font-weight:900;text-transform:uppercase}
+footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--mut);font-size:13px}
+@media(max-width:820px){.hero .wrap{grid-template-columns:1fr}.nums{grid-template-columns:1fr}nav .lk{display:none}nav .wrap{gap:8px}.brand{font-size:18px}.brand svg{width:32px}section{padding:44px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body>
-<a class="skip" href="#main">Ir para o conteúdo</a>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm2 16h2"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Zm1 0V8a4 4 0 0 1 8 0v3"/></symbol><symbol id="i-coin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm2.500 6.200C14.100 8.400 13.200 8 12 8c-1.400 0-2.500.7-2.500 1.800 0 2.600 5 1.400 5 4 0 1.100-1.100 1.900-2.500 1.900-1.200 0-2.200-.5-2.600-1.400M12 6v2m0 8v2"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol><symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H5a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .9-1 1.700M12 17h.01"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol></defs></svg>
-<header><a class="brand" href="./" aria-label="PrintOS, início"><svg viewBox="-2 0 68 40" aria-hidden="true"><defs><linearGradient id="gA46" x1="0" x2="1"><stop offset="0" stop-color="#E3AE74"/><stop offset="1" stop-color="#C47F3A"/></linearGradient></defs><polygon points="17,2 53,2 60.1,12.67 9.9,12.67" fill="#3FB8A8"/><polygon points="2.56,14.67 55.44,14.67 55.44,25.33 2.56,25.33" fill="url(#gA46)"/><polygon points="9.9,27.33 60.1,27.33 53,38 17,38" fill="#94592A"/></svg><span><b>PrintOS</b><small>CKYS · Impressão 3D</small></span></a>
-<nav class="steps" id="steps" aria-label="Etapas"><button type="button" class="step" data-t="1" id="s1"><span class="n">1</span>Impressora</button><button type="button" class="step" data-t="2" id="s2"><span class="n">2</span>Perfil</button><button type="button" class="step" data-t="3" id="s3"><span class="n">3</span>Peça</button><button type="button" class="step" data-t="4" id="s4"><span class="n">4</span>Resultado</button><button type="button" class="step" data-t="5" id="s5"><span class="n">5</span>Orçamento</button></nav>
-<div class="acct"><button class="ghost sm icon" id="btnHelp" aria-label="Ajuda" title="Ajuda"><svg class="ic"><use href="#i-help"/></svg></button><button class="ghost sm" id="btnPlans">Planos</button><span id="acctBox"></span></div></header>
-<main id="main" tabindex="-1">
+<nav><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="-2 0 68 40" aria-hidden="true"><polygon points="17,2 53,2 60.1,12.67 9.9,12.67" fill="#3FB8A8"/><polygon points="2.56,14.67 55.44,14.67 55.44,25.33 2.56,25.33" fill="#C47F3A"/><polygon points="9.9,27.33 60.1,27.33 53,38 17,38" fill="#94592A"/></svg>PrintOS</a>
+  <a class="lk" href="#como">Como funciona</a><a class="lk" href="#recursos">Recursos</a><a class="lk" href="#planos">Planos</a><a class="lk" href="#duvidas">Dúvidas</a>
+  <a class="btn line" href="app.html#login">Entrar</a><a class="btn" href="app.html">Acessar</a>
+</div></nav>
+<main>
+<section class="hero"><div class="wrap">
+  <div><span class="eyebrow">CKYS · Impressão 3D</span>
+    <h1>Do arquivo 3D ao preço de venda</h1>
+    <p>Escolha o perfil, fatie direto no navegador, confira suportes e camadas e saiba quanto cobrar. Sem instalar nada.</p>
+    <div class="ctas"><a class="btn" href="app.html">Acessar a ferramenta</a><a class="btn line" href="#como">Ver como funciona</a></div>
+    <small style="color:var(--mut)">Seu arquivo é fatiado no seu aparelho: ele não é enviado a nenhum servidor.</small></div>
+  <div class="shot"><img src="img/preview.png" alt="Prévia de uma miniatura fatiada no PrintOS, com os suportes em rosa" width="768" height="368"><p>Tela real do PrintOS: a peça e, em rosa, os suportes.</p></div>
+</div></section>
 
-<section id="p1" class="card">
-  <span class="eyebrow">Etapa 1 · Impressora</span><h2>Vamos começar</h2><p class="sub">Algumas perguntas rápidas. Ficam salvas só neste navegador.</p>
-  <label>Impressoras <span class="note" style="font-weight:400">— marque uma ou várias. Com várias, o PrintOS fatia a mesma peça para cada uma e mostra lado a lado.</span></label>
-  <div id="machGrid"></div>
-  <div class="mach" id="machInfo"></div>
-  <div class="note" id="machNote"></div>
-  <div id="customRow" class="row4 hide"><div><label>Mesa — largura (mm)</label><input id="cw" type="number" min="50" max="1000"></div><div><label>Mesa — profundidade (mm)</label><input id="cd" type="number" min="50" max="1000"></div><div><label>Altura máxima (mm)</label><input id="ch" type="number" min="50" max="1000"></div></div>
-    <div class="row"><div><label>Material usado</label><select id="material"><option>PLA</option><option>PETG</option><option>TPU</option></select></div></div>
-  <details class="adv"><summary>Bico e temperaturas (já sugeridos para o material)</summary>
-    <div class="row"><div><label>Bico (mm)</label><select id="nozzle"><option>0.4</option></select><div class="note">Por enquanto só bico de 0,4 mm.</div></div><span></span></div>
-    <div class="row"><div><label>Temperatura do bico (°C)</label><input id="nt" type="number" min="150" max="300"></div>
-    <div><label>Temperatura da mesa (°C)</label><input id="bt" type="number" min="0" max="120"></div></div>
-    <div class="note" id="tnote"></div></details>
-  <div class="bar"><span></span><button id="btnP1">Continuar<svg class="ic"><use href="#i-right"/></svg></button></div>
-</section>
+<section style="padding-top:0"><div class="wrap nums">
+  <div class="num"><b>17</b>impressoras na lista, além da personalizada</div>
+  <div class="num"><b>0</b>arquivos 3D enviados para servidor</div>
+  <div class="num"><b>5</b>simulações por dia no plano Grátis</div>
+</div></section>
 
-<section id="p2" class="card hide">
-  <span class="eyebrow">Etapa 2 · Perfil</span><h2>Como você quer a peça?</h2><p class="sub">Responda e eu monto o perfil de impressão ideal.</p>
-  <label>1. Você vai dar acabamento (lixar, pintar)?</label>
-  <div class="opts" data-k="finish"><div class="opt" data-v="true">Sim<small>vai lixar / pintar</small></div><div class="opt" data-v="false">Não<small>sai pronta da impressora</small></div></div>
-  <label>2. Precisa ficar bem bonita?</label>
-  <div class="opts" data-k="pretty"><div class="opt" data-v="true">Sim<small>detalhe fino</small></div><div class="opt" data-v="false">Não<small>só funcional</small></div></div>
-  <label>3. Qual a velocidade que você quer?</label>
-  <div class="opts" data-k="speed"><div class="opt" data-v="rapida">Rápida<small>menor tempo</small></div><div class="opt" data-v="normal">Normal<small>equilibrado</small></div><div class="opt" data-v="capricho">Capricho<small>mais lenta e limpa</small></div></div>
-  <label>4. É uma peça de uso (precisa ser resistente)?</label>
-  <div class="opts" data-k="strong"><div class="opt" data-v="true">Sim<small>mais paredes</small></div><div class="opt" data-v="false">Não<small>decorativa</small></div></div>
-  <label>5. Se a peça precisar de suporte, qual tipo?</label>
-  <div class="opts" data-k="support"><div class="opt" data-v="tree">Árvore<small>menos material · sai fácil (recomendado)</small></div><div class="opt" data-v="minimal">Mínimo<small>galhos finos só onde é essencial</small></div><div class="opt" data-v="normal">Normal<small>mais firme · gasta mais</small></div><div class="opt" data-v="none">Sem suporte<small>só se não houver balanço</small></div></div>
-  <div class="bar"><button class="ghost" id="btnBack2"><svg class="ic"><use href="#i-left"/></svg>Voltar</button><button id="btnRec" disabled>Ver perfil recomendado<svg class="ic"><use href="#i-right"/></svg></button></div>
-</section>
+<section id="como"><div class="wrap"><h2>Como funciona</h2><p class="lead">Cinco etapas, na mesma ordem das abas do sistema.</p>
+  <ol class="steps">
+    <li><div><h3>Impressora</h3><p>Escolha o seu modelo, o material e as temperaturas.</p></div></li>
+    <li><div><h3>Perfil</h3><p>Responda perguntas simples sobre acabamento, resistência e velocidade. O sistema recomenda camada, paredes e preenchimento, e você pode ajustar.</p></div></li>
+    <li><div><h3>Peça</h3><p>Envie STL ou 3MF. Várias peças podem ir juntas na mesma mesa ou uma por mesa.</p></div></li>
+    <li><div><h3>Resultado</h3><p>Veja tempo, filamento, a peça final e o caminho de cada camada. O visual é conferido automaticamente e recebe um selo ou um aviso.</p></div></li>
+    <li><div><h3>Orçamento</h3><p>Informe quantidade e lucro: o preço aparece na hora, com texto pronto para o cliente.</p></div></li>
+  </ol></div></section>
 
-<section id="p3" class="hide">
-  <div class="card"><span class="eyebrow">Etapa 2 · Perfil</span><h2>Perfil recomendado</h2><p class="sub" id="ptxt"></p>
-    <div class="kv" id="pkv"></div><ul class="why" id="pwhy"></ul>
-    <button class="ghost" id="btnBack3">← Mudar respostas</button></div>
-  <div class="card"><details class="adv" style="margin:0"><summary style="font-size:16px">Ajustar o perfil manualmente <span class="note" style="font-weight:400">(opcional)</span></summary><p class="sub" style="margin-top:10px">Altere os valores, ou carregue um perfil pronto ou um que você salvou.</p><button class="ghost sm" id="btnRestore" type="button"><svg class="ic"><use href="#i-reset"/></svg>Restaurar o recomendado</button>
-    <div class="row"><div><label>Carregar perfil</label><select id="profSel"></select></div>
-    <div><label>Salvar o perfil atual como</label><div style="display:flex;gap:8px"><input id="profName" placeholder="Ex.: Miniaturas rápidas"><button class="ghost" id="profSave">Salvar</button></div></div></div>
-    <div class="note" id="profMsg" aria-live="polite"></div>
-    <div class="row4">
-      <div><label>Altura de camada (mm)</label><select id="f_layer"><option>0.08</option><option>0.12</option><option>0.16</option><option>0.2</option><option>0.24</option><option>0.28</option></select></div>
-      <div><label>Paredes</label><input id="f_walls" type="number" min="1" max="8"></div>
-      <div><label>Preenchimento (%)</label><input id="f_infill" type="number" min="0" max="100"></div>
-      <div><label>Camadas topo</label><input id="f_top" type="number" min="1" max="12"></div>
-      <div><label>Camadas base</label><input id="f_bottom" type="number" min="1" max="12"></div>
-      <div><label>Parede externa (mm/s)</label><input id="f_outer" type="number" min="10" max="300"></div>
-      <div><label>Parede interna (mm/s)</label><input id="f_inner" type="number" min="10" max="300"></div>
-      <div><label>Preench. (mm/s)</label><input id="f_ispeed" type="number" min="10" max="300"></div>
-    </div>
-    <details class="adv" id="advBox"><summary>Configurações extras <span class="badge" id="advBadge">Premium</span></summary>
-      <div id="advLock" class="lock hide"><b>Recurso do plano Premium.</b> Padrão de preenchimento, retração, ventilador, adesão, velocidade de deslocamento e fluxo. <div style="margin-top:10px"><button id="advUp">Ver planos</button></div></div>
-      <div id="advFields" class="row4">
-        <div><label>Padrão de preenchimento</label><select id="x_pattern"><option value="">Grade (padrão)</option><option value="lines">Linhas</option><option value="triangles">Triângulos</option><option value="cubic">Cúbico</option><option value="gyroid">Giroide</option></select></div>
-        <div><label>Velocidade de deslocamento</label><input id="x_travel" type="number" min="20" max="500" placeholder="150"></div>
-        <div><label>1ª camada (mm/s)</label><input id="x_first" type="number" min="5" max="100" placeholder="25"></div>
-        <div><label>Retração (mm)</label><input id="x_retract" type="number" step="0.1" min="0" max="10" placeholder="0.8"></div>
-        <div><label>Vel. retração (mm/s)</label><input id="x_rspeed" type="number" min="5" max="100" placeholder="30"></div>
-        <div><label>Ventilador (%)</label><input id="x_fan" type="number" min="0" max="100" placeholder="100"></div>
-        <div><label>Fluxo (%)</label><input id="x_flow" type="number" min="80" max="120" placeholder="100"></div>
-        <div><label>Adesão à mesa</label><select id="x_adh"><option value="">Automática</option><option value="skirt">Saia</option><option value="brim">Aba (brim)</option><option value="raft">Jangada (raft)</option><option value="none">Nenhuma</option></select></div>
-      </div>
-    </details>
-  </details></div>
-  <div class="card"><details class="adv" style="margin:0"><summary style="font-size:16px">Suporte: <span id="supSum"></span> <span class="note" style="font-weight:400">(personalizar)</span></summary><p class="sub" style="margin-top:10px">Personalize como nos fatiadores profissionais. As mudanças valem no próximo fatiamento.</p>
-    <div class="row4">
-      <div><label>Tipo</label><select id="suptype"><option value="minimal">Mínimo — árvore fina, só onde é essencial</option><option value="tree">Árvore — menos material, sai fácil</option><option value="normal">Normal — mais firme</option><option value="none">Sem suporte</option></select></div>
-      <div><label>Onde colocar</label><select id="s_where"><option value="everywhere">Em todo lugar</option><option value="buildplate">Só a partir da mesa</option></select></div>
-      <div><label>Ângulo de balanço (°)</label><input id="s_angle" type="number" min="20" max="80" title="Superfícies mais inclinadas que isso recebem suporte. Menor = mais suporte."></div>
-      <div><label>Distância horizontal (mm)</label><input id="s_xy" type="number" step="0.05" min="0.2" max="3"></div>
-      <div><label>Distância vertical (mm)</label><input id="s_z" type="number" step="0.05" min="0.1" max="0.6" title="Folga entre o suporte e a peça. Maior = solta mais fácil, acabamento pior."></div>
-      <div><label>Camada de interface</label><select id="s_roof"><option value="0">Desligada</option><option value="1">Ligada (acabamento melhor)</option></select></div>
-    </div>
-    <div class="row4" id="supNormal">
-      <div><label>Densidade (%)</label><input id="s_density" type="number" min="5" max="50"></div>
-      <div><label>Padrão</label><select id="s_pattern"><option value="zigzag">Zigue-zague</option><option value="lines">Linhas</option><option value="grid">Grade</option><option value="triangles">Triângulos</option></select></div>
-    </div>
-    <div class="row4" id="supTree">
-      <div><label>Ângulo dos galhos (°)</label><input id="s_tangle" type="number" min="30" max="70"></div>
-      <div><label>Espessura do galho (mm)</label><input id="s_tdia" type="number" step="0.5" min="1" max="6"></div>
-      <div><label>Distância entre galhos (mm)</label><input id="s_tdist" type="number" step="0.5" min="2" max="10"></div>
-    </div>
-    <div class="note" id="supHint"></div>
-    <div class="note">Pintar onde pôr ou bloquear suporte, como em alguns fatiadores, ainda não existe aqui.</div>
-  </details></div>
-  <div class="bar"><button class="ghost" id="btnBack3"><svg class="ic"><use href="#i-left"/></svg>Mudar respostas</button><button id="btnToPiece">Continuar: escolher a peça<svg class="ic"><use href="#i-right"/></svg></button></div>
-</section>
+<section id="recursos"><div class="wrap"><h2>Recursos</h2><p class="lead">O que resolve o dia a dia de quem imprime para vender.</p>
+  <div class="grid">
+    <div class="box"><h3>Perfil guiado</h3><p>Não precisa saber o nome de cada parâmetro para começar.</p></div>
+    <div class="box"><h3>Suportes e posição</h3><p>Aponta camadas críticas, testa posições e deixa você escolher o tipo de suporte.</p></div>
+    <div class="box"><h3>Visual certificado</h3><p>Confere camadas, altura, contorno, limites da mesa e buracos no modelo.</p></div>
+    <div class="box"><h3>Preço completo</h3><p>Filamento, energia, máquina, falhas, mão de obra, extras e taxa do canal de venda.</p></div>
+    <div class="box"><h3>Comparação</h3><p>Compare mesas e impressoras e veja qual sai mais barata por peça.</p></div>
+    <div class="box"><h3>Arquivos prontos</h3><p>No Premium: G-code, pacote ZIP e envio para o cartão ou para a impressora.</p></div>
+  </div></div></section>
 
-<section id="p4" class="hide">
-  <div class="card"><span class="eyebrow">Etapa 3 · Peça</span><h2>Peça e mesa</h2><p class="sub">Abra o arquivo e veja como as peças ficam na mesa. Ele é processado aqui no navegador e não é enviado para nenhum servidor.</p>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="pickFile"><svg class="ic"><use href="#i-up"/></svg>Abrir arquivo (.stl / .3mf / .zip)</button><span class="note" id="fname" style="margin:0"></span><button class="ghost sm hide" id="btnClearFile"><svg class="ic"><use href="#i-x"/></svg>Remover</button></div>
-    <input id="file" type="file" accept=".3mf,.stl,.zip" style="display:none">
-    <div id="plateRow" class="hide"><label>O que fatiar</label><select id="plate"></select></div>
-    <div class="note" id="orig"></div>
-    <div id="actions" class="hide">
-      <label>Quantas cópias de cada peça na mesa?</label>
-      <div style="display:flex;gap:8px;max-width:360px"><input id="copies" type="number" min="1" max="200" value="1"><button class="ghost" id="btnFill" style="white-space:nowrap">Encher a mesa</button></div>
-      <div class="note">Para chaveiros e peças pequenas: várias na mesma impressão. A tela Orçamento mostra o custo da mesa inteira e de cada peça.</div>
-      <div id="bedBox" class="res" style="padding:12px">
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Mesa de impressão</b><select id="bedSel" style="width:auto;max-width:100%"></select></div>
-        <canvas id="bedCv" role="img" aria-label="Visualização 3D da mesa de impressão com as peças" style="width:100%;height:380px;border-radius:8px;background:#0b0e14;touch-action:none;display:block;margin-top:10px"></canvas>
-        <div class="vbtns"><button class="ghost" data-bv="bed">Mesa inteira</button><button class="ghost" data-bv="top">De cima</button><button class="ghost" data-bv="home">Peças</button></div>
-        <div class="note" id="bedInfo" aria-live="polite"></div>
-      </div>
-      <details class="adv"><summary>Analisar suportes e testar outras posições</summary><div style="margin-top:10px"><button class="ghost" id="btnAn">Analisar a peça</button></div><div id="analysis"></div></details>
-      <div id="progBox"></div>
-      <div class="bar"><button class="ghost" id="btnBack4"><svg class="ic"><use href="#i-left"/></svg>Voltar ao perfil</button><div style="align-items:center"><span class="quota" id="quotaLine" aria-live="polite"></span><button id="btnSlice"><svg class="ic"><use href="#i-layers"/></svg>Fatiar e orçar</button></div></div>
-    </div></div>
-</section>
+<section><div class="wrap"><h2>Onde o PrintOS entra</h2><p class="lead">Fatiadores instalados são excelentes para ajuste fino. O PrintOS junta o caminho do arquivo até o orçamento.</p>
+  <div class="tw"><table><thead><tr><th>O que você precisa</th><th>PrintOS</th><th>Fatiador instalado</th><th>Planilha ou calculadora</th></tr></thead><tbody>
+    <tr><td>Funciona sem instalar</td><td>Sim</td><td>Não</td><td>Sim</td></tr>
+    <tr><td>Calcula tempo e filamento pelo arquivo</td><td>Sim</td><td>Sim</td><td>Você digita</td></tr>
+    <tr><td>Recomenda perfil por perguntas</td><td>Sim</td><td>Não é o foco</td><td>Não</td></tr>
+    <tr><td>Calcula preço de venda</td><td>Sim</td><td>Só custo do material</td><td>Sim</td></tr>
+    <tr><td>Texto de orçamento para o cliente</td><td>Sim</td><td>Não</td><td>Depende</td></tr>
+    <tr><td>Controle avançado (pintura de suporte, multicor)</td><td>Não</td><td>Sim</td><td>Não</td></tr>
+  </tbody></table></div></div></section>
 
-<section id="p5" class="hide">
-  <div id="result"><div class="card"><h2>Resultado</h2><p class="sub">Ainda não há resultado. Abra uma peça na aba <b>Peça</b> e clique em <b>Fatiar e orçar</b>.</p><button id="btnGoPiece">Ir para a aba Peça<svg class="ic"><use href="#i-right"/></svg></button></div></div>
-  <div class="bar no-print hide" id="bar5"><button class="ghost" id="btnBack5"><svg class="ic"><use href="#i-left"/></svg>Voltar à peça</button><button id="btnToQuote"><svg class="ic"><use href="#i-coin"/></svg>Ver orçamento<svg class="ic"><use href="#i-right"/></svg></button></div>
-</section>
+<section id="planos"><div class="wrap"><h2>Planos</h2><p class="lead">Versão de demonstração: conta e pagamento são simulados no seu navegador. Nada é cobrado.</p>
+  <div class="grid">
+    <div class="box plan"><h3>Grátis</h3><div class="pr">R$ 0</div><ul><li>5 simulações por dia</li><li>Todas as impressoras e perfis</li><li>Visualizador e orçamento</li></ul><a class="btn line" href="app.html">Começar</a></div>
+    <div class="box plan"><h3>Pro</h3><div class="pr">R$ 15</div><ul><li>20 simulações por dia</li><li>Lotes de mesas até 2,5x mais rápidos, conforme o aparelho</li></ul><a class="btn line" href="app.html#login">Entrar</a></div>
+    <div class="box plan hot"><h3>Premium</h3><div class="pr">R$ 25,90</div><ul><li>20 simulações por dia</li><li>Lotes de mesas até 4x mais rápidos, conforme o aparelho</li><li>Salvar, exportar e enviar arquivos</li></ul><a class="btn" href="app.html#login">Entrar</a></div>
+  </div></div></section>
 
-<section id="p6" class="hide">
-  <div class="card"><span class="eyebrow">Etapa 5 · Orçamento</span><h2>Orçamento</h2>
-    <p class="sub">Escolha a quantidade e o lucro: o preço aparece na hora.</p>
-    <div id="qEmpty" class="note">Faça uma simulação primeiro (aba <b>Peça</b> → <b>Fatiar e orçar</b>).</div>
-    <div id="qBody" class="hide">
-      <div id="qPickBox"><div class="qlab">Qual mesa?</div><div class="qpick" id="qPick"></div></div>
-      <div class="qhero">
-        <small>Cobrar do cliente</small>
-        <div class="qtotal" id="qTotal" aria-live="polite"></div>
-        <div class="qper" id="qPer"></div>
-        <div class="qprofit no-print" id="qProfit"></div>
-        <button id="qcopy" class="no-print">Copiar texto para o cliente</button> <span class="note" id="qmsg" aria-live="polite"></span>
-      </div>
-      <div class="qctl no-print">
-        <div><label class="qlab" for="qQty">Quantas peças?</label>
-          <div class="stepper"><button type="button" class="ghost" id="qMinus" aria-label="Menos uma peça">−</button><input id="qQty" type="number" min="1" step="1" inputmode="numeric"><button type="button" class="ghost" id="qPlus" aria-label="Mais uma peça">+</button></div>
-          <div class="note" id="qMesas"></div></div>
-        <div><div class="qlab">Seu lucro sobre o custo</div>
-          <div class="qchips" id="qMargins"></div>
-          <div class="note">Outro valor: <input id="qMargem" type="number" min="0" step="any" aria-label="Margem de lucro em porcentagem" style="width:90px;display:inline-block;padding:6px 8px"> %</div></div>
-      </div>
-      <details class="adv"><summary>Como chegamos nesse valor</summary><div id="qDetail"></div></details>
-      <details class="adv"><summary>Meus custos (filamento, energia, máquina)</summary><div class="note">São valores de exemplo: ajuste para os seus. Ficam salvos neste navegador.</div><div class="row3" id="qInputs"></div></details>
-      <details class="adv" id="qCmp"><summary>Comparar todas as mesas</summary><div class="tw"><table class="qtable" id="qTable"></table></div></details>
-      <details class="adv" id="qViewBox"><summary>Ver a mesa em 3D</summary><canvas id="qCv" role="img" aria-label="Visualização 3D da mesa com as peças do orçamento" style="width:100%;height:300px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas><div class="note" id="qViewInfo"></div></details>
-    </div>
-  </div>
-  <div class="bar no-print"><button class="ghost" id="btnBack6"><svg class="ic"><use href="#i-left"/></svg>Resultado</button><div><button class="ghost" id="btnPrintQ"><svg class="ic"><use href="#i-print"/></svg>Imprimir / salvar PDF</button><button id="btnNew"><svg class="ic"><use href="#i-reset"/></svg>Nova simulação</button></div></div>
-</section>
+<section id="duvidas"><div class="wrap"><h2>Dúvidas</h2><p class="lead">O que vale saber antes de usar.</p>
+  <details><summary>Meu arquivo é enviado para algum lugar?</summary><p>Não. O fatiamento roda dentro do seu navegador.</p></details>
+  <details><summary>Preciso instalar alguma coisa?</summary><p>Não. Abra no computador ou no celular. Em celulares simples, peças grandes demoram mais.</p></details>
+  <details><summary>Quais formatos são aceitos?</summary><p>STL, 3MF e ZIP com vários arquivos.</p></details>
+  <details><summary>Serve para a minha impressora?</summary><p>Há 17 modelos na lista e a opção personalizada. A Ender-3 V3 SE é a conferida; nas demais, revise o G-code antes de imprimir. Bambu Lab está em fase experimental.</p></details>
+  <details><summary>O tempo e o peso são exatos?</summary><p>São estimativas do fatiador CuraEngine. A impressão real pode variar.</p></details>
+</div></section>
 
+<section id="testar"><div class="wrap"><h2>Teste com a sua peça</h2><p class="lead">Solte o arquivo aqui. Ele fica no seu aparelho e abre no sistema.</p>
+  <label class="drop" id="drop" tabindex="0"><b>Solte seu STL ou 3MF</b>ou toque para escolher o arquivo<input type="file" id="lpFile" accept=".stl,.3mf,.zip" hidden></label>
+  <p class="lead" id="lpMsg" role="status" style="margin-bottom:0">Sem cartão. Sem instalação.</p>
+</div></section>
 </main>
-<div id="toast" role="status" aria-live="polite"></div>
-<footer><div class="fb"><svg viewBox="-2 0 68 40" aria-hidden="true"><defs><linearGradient id="gA30" x1="0" x2="1"><stop offset="0" stop-color="#E3AE74"/><stop offset="1" stop-color="#C47F3A"/></linearGradient></defs><polygon points="17,2 53,2 60.1,12.67 9.9,12.67" fill="#3FB8A8"/><polygon points="2.56,14.67 55.44,14.67 55.44,25.33 2.56,25.33" fill="url(#gA30)"/><polygon points="9.9,27.33 60.1,27.33 53,38 17,38" fill="#94592A"/></svg><span>PrintOS · CKYS Impressão 3D · uma empresa SYCK</span></div>PrintOS usa o <a href="https://github.com/Ultimaker/CuraEngine">CuraEngine</a> (AGPL-3.0) compilado para WebAssembly via <a href="https://github.com/Cloud-CNC/cura-wasm">cura-wasm</a>. Código-fonte deste site: <a id="src" href="https://github.com/Sky0ver21/printos-web">repositório no GitHub</a>. Os tempos e pesos são estimativas do fatiador; confira o G-code antes de imprimir.</footer>
-<div id="mAuth" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="authTitle"><div class="mbox sm"><button class="mx" data-close aria-label="Fechar">×</button>
-  <h2 id="authTitle">Entrar</h2><p class="sub">Sua conta fica salva só neste navegador (versão de demonstração).</p>
-  <div class="tabs"><button id="tabIn" class="on">Entrar</button><button id="tabUp">Criar conta</button></div>
-  <div id="rowName"><label>Nome</label><input id="aName" autocomplete="name"></div>
-  <label>E-mail</label><input id="aEmail" type="email" autocomplete="email">
-  <label>Senha</label><input id="aPass" type="password" autocomplete="current-password">
-  <div id="aMsg" class="res err hide" style="margin-top:12px"></div>
-  <div class="bar"><span></span><button id="aGo">Entrar</button></div></div></div>
-<div id="mPlans" class="modal hide" role="dialog" aria-modal="true" aria-label="Planos"><div class="mbox"><button class="mx" data-close aria-label="Fechar">×</button>
-  <h2>Planos</h2><p class="sub" id="plansMsg">Escolha o plano. <b>Demonstração:</b> o pagamento é simulado, nenhuma cobrança real é feita.</p>
-  <div class="plans" id="plansGrid"></div></div></div>
-<div id="mHelp" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="helpT"><div class="mbox"><button class="mx" data-close aria-label="Fechar">×</button>
-  <span class="eyebrow">Ajuda</span><h2 id="helpT">Como o PrintOS funciona</h2>
-  <ol style="color:var(--sub);padding-left:20px"><li><b>Impressora:</b> marque uma ou mais. Com várias, a mesma peça é fatiada para cada uma.</li><li><b>Perfil:</b> responda às perguntas; o app recomenda camada, paredes, preenchimento e suporte. Dá para ajustar tudo.</li><li><b>Peça:</b> abra um STL, 3MF ou ZIP. Veja a mesa, escolha quantas cópias cabem (bom para chaveiros) e clique em Fatiar e orçar.</li><li><b>Resultado:</b> tempo, filamento e visualização em 3D (peça final ou camadas).</li><li><b>Orçamento:</b> custo e preço por mesa e por peça, com seus custos.</li></ol>
-  <div class="res"><b>Privacidade:</b> o arquivo é processado no seu navegador e não é enviado a nenhum servidor.</div>
-  <div class="res sus"><b>Limites:</b> tempo e peso são estimativas do fatiador; confira o G-code antes de imprimir. Planos e pagamentos são uma simulação de demonstração. Bambu Lab é experimental.</div>
-  <div class="bar"><span></span><button data-close>Entendi</button></div></div></div>
-<div id="mAcct" class="modal hide" role="dialog" aria-modal="true" aria-label="Minha conta"><div class="mbox sm"><button class="mx" data-close aria-label="Fechar">×</button><div id="acctBody"></div></div></div>
-<script src="app.js"></script>
+<footer><div class="wrap">PrintOS · CKYS Impressão 3D · uma empresa SYCK. Usa o <a href="https://github.com/Ultimaker/CuraEngine">CuraEngine</a> (AGPL-3.0) via <a href="https://github.com/Cloud-CNC/cura-wasm">cura-wasm</a>. <a href="https://github.com/Sky0ver21/printos-web">Código-fonte</a>.</div></footer>
+<script>
+// guarda o arquivo no proprio navegador (IndexedDB) e abre o sistema, que o recebe na aba Peca
+const drop = document.getElementById('drop'), inp = document.getElementById('lpFile'), msg = document.getElementById('lpMsg');
+function send(f) {
+  if (!f) return;
+  if (!/\.(stl|3mf|zip)$/i.test(f.name)) { msg.textContent = 'Formato não aceito. Use STL, 3MF ou ZIP.'; return; }
+  msg.textContent = 'Abrindo ' + f.name + '...';
+  const req = indexedDB.open('printos', 1);
+  req.onupgradeneeded = () => req.result.createObjectStore('pend');
+  req.onerror = () => { location.href = 'app.html'; };
+  req.onsuccess = () => { const tx = req.result.transaction('pend', 'readwrite'); tx.objectStore('pend').put(f, 'file'); tx.oncomplete = () => { location.href = 'app.html#receber'; }; tx.onerror = tx.onabort = () => { location.href = 'app.html'; }; };
+}
+inp.onchange = () => send(inp.files[0]);
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); send(e.dataTransfer.files[0]); };
+</script>
 </body></html>

@@ -28,7 +28,7 @@ const getMachines = () => S.machines.map(id => resolve(machineById(id)));
 let viewMode = 'model', viewColor = FILAMENT_COLORS[0][1], ans = {}, rec = null, model = null, plates = [], trisCache = new Map(), CAND = [], selRot = null, viewer = null, jobs = [], cur = -1;
 
 const TAB_OF = {1: 1, 2: 2, 3: 2, 4: 3, 5: 4, 6: 5};
-let maxTab = 1;
+let maxTab = 1, pendingFile = null;
 function show(n) {
   for (let i = 1; i <= 6; i++) $('p' + i).classList.toggle('hide', i !== n);
   maxTab = Math.max(maxTab, TAB_OF[n]);
@@ -38,6 +38,7 @@ function show(n) {
   const h = $('p' + n).querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); }
   if (n === 4 && model) drawBed();
   if (n === 6) renderQuoteScreen();
+  if (n === 4 && pendingFile) { const dt = new DataTransfer(); dt.items.add(pendingFile); pendingFile = null; $('file').files = dt.files; $('file').dispatchEvent(new Event('change')); }
 }
 const go = t => show(t === 1 ? 1 : t === 2 ? (rec ? 3 : 2) : t === 3 ? (rec ? 4 : 2) : t === 4 ? 5 : 6);
 let toastT = 0;
@@ -453,7 +454,7 @@ function showCert(data, tris, j) {
 let qSel = 0, qView = null;
 const getQ = () => Object.assign({}, DEFAULT_QUOTE, S.quote || {});
 function closeQ() { if (qView) { qView.dispose(); qView = null; } }
-const QF = [['kg', 'Filamento (R$/kg)'], ['kwh', 'Energia (R$/kWh)'], ['watts', 'Consumo médio (W)'], ['hora', 'Máquina (R$/hora)'], ['falha', 'Falhas/perdas (%)'], ['fixo', 'Custo fixo por peça (R$)']];
+const QF = [['kg', 'Filamento (R$/kg)'], ['kwh', 'Energia (R$/kWh)'], ['watts', 'Consumo médio (W)'], ['hora', 'Máquina (R$/hora)'], ['falha', 'Falhas/perdas (%)'], ['fixo', 'Extras por peça (R$): embalagem, argola...'], ['mao', 'Seu trabalho por peça (min): limpar, lixar'], ['horaTrab', 'Sua hora de trabalho (R$)'], ['taxa', 'Taxa do canal de venda (%)'], ['taxaFixa', 'Taxa fixa por peça vendida (R$)']];
 const setQ = (k, v) => { const q = getQ(); q[k] = v; S.quote = q; saveS(); drawQuote(); };
 const okJobs = () => jobs.filter(j => j.ok);
 function renderQuoteScreen() {
@@ -492,15 +493,16 @@ function drawQuote() {
   const {j, c} = rows[qSel];
   $('qTotal').textContent = brl(c.totalPedido);
   $('qPer').textContent = `${c.ordered} peça(s) × ${brl(c.porPeca)}`;
-  $('qProfit').textContent = `Seu custo ${brl(c.custoPedido)} · seu lucro ${brl(c.lucroPedido)} · ${dur(c.minutosPedido)} de impressão`;
+  $('qProfit').textContent = `Seu custo ${brl(c.custoPedido)} · ${c.taxaPedido ? 'taxas ' + brl(c.taxaPedido) + ' · ' : ''}seu lucro ${brl(c.lucroPedido)} · ${dur(c.minutosPedido)} de impressão`;
   if (document.activeElement !== $('qQty')) $('qQty').value = c.ordered;
   if (document.activeElement !== $('qMargem')) $('qMargem').value = Q.margem;
   $('qMargins').querySelectorAll('[data-m]').forEach(b => b.classList.toggle('ghost', +b.dataset.m !== +Q.margem));
   $('qMesas').textContent = `${c.mesas} mesa(s) de ${c.pieces} peça(s)${c.ordered % c.pieces ? ' · a última não fica cheia, mas o custo conta a mesa inteira' : ''}`;
   const line = (l, v, sum) => `<div class="qbreak${sum ? ' sum' : ''}"><span>${l}</span><span>${v}</span></div>`;
   $('qDetail').innerHTML = `<div class="note">Uma mesa: ${fm(j.minutes)} de impressão, ${j.grams.toFixed(1)} g de filamento, ${c.pieces} peça(s).</div>` +
-    line('Filamento', brl(c.material)) + line('Energia', brl(c.energia)) + line('Máquina', brl(c.maquina)) + line('Falhas e perdas', brl(c.falhaVal)) + (c.fixo ? line('Custo fixo', brl(c.fixo)) : '') +
-    line('Custo da mesa', brl(c.custoMesa), true) + line('Lucro', brl(c.lucroMesa)) + line('Preço da mesa', brl(c.precoMesa), true);
+    line('Filamento', brl(c.material)) + line('Energia', brl(c.energia)) + line('Máquina', brl(c.maquina)) + line('Falhas e perdas', brl(c.falhaVal)) + (c.fixo ? line('Extras', brl(c.fixo)) : '') + (c.mao ? line('Seu trabalho', brl(c.mao)) : '') +
+    line('Custo da mesa', brl(c.custoMesa), true) + line('Lucro', brl(c.lucroMesa)) + (c.taxaVal ? line('Taxa do canal', brl(c.taxaVal)) : '') + line('Preço da mesa', brl(c.precoMesa), true);
+  $('qzap').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(quoteTextMesa(j.base, j.minutes, j.grams, c)), '_blank', 'noopener');
   $('qcopy').onclick = async () => { const t = quoteTextMesa(j.base, j.minutes, j.grams, c); try { await navigator.clipboard.writeText(t); $('qmsg').textContent = 'Copiado. Cole no WhatsApp.'; toast('Texto copiado.'); } catch (e) { prompt('Copie o texto:', t); } };
   window.__quote = {rows: rows.map(r => ({pieces: r.j.pieces, custoMesa: r.c.custoMesa, precoMesa: r.c.precoMesa, porPeca: r.c.porPeca, mesas: r.c.mesas, total: r.c.totalPedido}))};
 }
@@ -601,4 +603,11 @@ $('btnClearFile').onclick = () => {
 };
 fixLabels(); initOpts();
 show(S.done ? 2 : 1);
+if (location.hash === '#login' && !A.status()) openAuth('in');
+if (location.hash === '#receber') {
+  const req = indexedDB.open('printos', 1);
+  req.onupgradeneeded = () => req.result.createObjectStore('pend');
+  req.onsuccess = () => { const st = req.result.transaction('pend', 'readwrite').objectStore('pend'), g = st.get('file'); g.onsuccess = () => { if (!g.result) return; pendingFile = g.result; st.delete('file'); toast('Arquivo recebido. Escolha a impressora e o perfil.'); if (rec) show(4); }; };
+}
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 window.__app = {S, show, A, X, JSZip, get jobs() { return jobs; }, get state() { return {rec, model, plates}; }, setAns(a) { ans = a; }, renderAcct, readExtras};
