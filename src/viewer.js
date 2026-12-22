@@ -262,6 +262,19 @@ export function createViewer(cv, data, opts = {}) {
     setCategory(k, b) { V.vis[k] = b; req(); },
     setMode(m) { if (m === 'model' && !meshes.length) return; V.mode = m; info(); req(); },
     setColor(rgb) { V.color = rgb; req(); },
+    // desenha cada modo sem a mesa de fundo contar e mede quanto da tela foi preenchido
+    selfCheck() {
+      const keep = V.mode, out = {};
+      const shot = () => { draw(); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+      for (const m of meshes.length ? ['model', 'layers'] : ['layers']) {
+        V.mode = m; const full = shot(), vis = V.vis.slice(), layer = V.layer, saved = meshes.splice(0);
+        V.vis.fill(false); const empty = shot();   // so a mesa
+        meshes.push(...saved); V.vis.splice(0, vis.length, ...vis); V.layer = layer;
+        let diff = 0; for (let i = 0; i < full.length; i += 4) if (Math.abs(full[i] - empty[i]) + Math.abs(full[i + 1] - empty[i + 1]) + Math.abs(full[i + 2] - empty[i + 2]) > 12) diff++;
+        out[m] = diff / (full.length / 4);
+      }
+      V.mode = keep; const error = gl.getError(); draw(); return {cover: out, error};
+    },
     setView(kind) {
       if (kind === 'bed') { Object.assign(V, {center: cBed, R: RBed, dist: RBed * 1.7, yaw: .5, pitch: 1.0}); }
       else if (kind === 'top') { Object.assign(V, {center: bedOnly ? cBed : cPart, R: bedOnly ? RBed : RPart, pitch: 1.55, yaw: 0}); if (bedOnly) V.dist = RBed * 1.2; }

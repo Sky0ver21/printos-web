@@ -2,7 +2,7 @@
 // Tipos: 0 parede ext, 1 parede int, 3 preenchimento, 5 topo/base (skin), 9 suporte, 10 interface suporte, 11 skirt/brim, 14 outro
 const TYPE = {'WALL-OUTER': 0, 'WALL-INNER': 1, 'FILL': 3, 'SKIN': 5, 'SUPPORT': 9, 'SUPPORT-INTERFACE': 10, 'SKIRT': 11};
 
-export function parseGcode(txt, maxSeg = 350000) {
+export function parseGcode(txt, maxSeg = 900000) {
   const segs = [], ty = [], layers = [];
   let x = 0, y = 0, z = 0, e = 0, cur = 14, last = null, started = false;
   let eTot = 0, eSup = 0;
@@ -41,14 +41,17 @@ export function parseGcode(txt, maxSeg = 350000) {
   }
   let S = Float32Array.from(segs), T = Uint8Array.from(ty), L = Uint32Array.from(layers);
   const n = T.length;
-  if (n > maxSeg) { // reduz uniformemente se ficar pesado
-    const step = Math.ceil(n / maxSeg), keep = [];
-    for (let i = 0; i < n; i += step) keep.push(i);
+  let dropped = 0;
+  if (n > maxSeg) { // pesado demais: afina SO o preenchimento (paredes, topo e suporte ficam inteiros)
+    let fillN = 0; for (let i = 0; i < n; i++) if (T[i] === 3) fillN++;
+    const step = Math.max(2, Math.ceil(fillN / Math.max(1, maxSeg - (n - fillN)))), keep = [];
+    for (let i = 0, f = 0; i < n; i++) if (T[i] !== 3 || f++ % step === 0) keep.push(i);
+    dropped = n - keep.length;
     const remap = new Int32Array(n).fill(-1); keep.forEach((o, i) => remap[o] = i);
     const nl = [...L].map(l => { for (let j = l; j < n; j++) if (remap[j] >= 0) return remap[j]; return keep.length; });
     const S2 = new Float32Array(keep.length * 6), T2 = new Uint8Array(keep.length);
     keep.forEach((o, i) => { S2.set(S.subarray(o * 6, o * 6 + 6), i * 6); T2[i] = T[o]; });
     S = S2; T = T2; L = Uint32Array.from(nl);
   }
-  return {pos: S, ty: T, layers: L, n: T.length, supportPct: eTot ? 100 * eSup / eTot : 0};
+  return {pos: S, ty: T, layers: L, n: T.length, dropped, supportPct: eTot ? 100 * eSup / eTot : 0};
 }

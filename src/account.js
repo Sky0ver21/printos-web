@@ -1,9 +1,9 @@
 // Contas e planos SIMULADOS. Tudo fica no navegador (localStorage): serve para demonstrar o produto.
 // Nao e seguranca real: quem abrir o console consegue mexer. Conta/cobranca de verdade exigem um servidor (fase futura).
 export const PLANS = {
-  free: {id: 'free', name: 'Grátis', price: 0, sims: 5, export: false, extras: false, perks: ['5 simulações por dia', 'Todas as impressoras e perfis', 'Visualizador, análise de suporte e orçamento']},
-  pro: {id: 'pro', name: 'Pro', price: 15, sims: 20, export: false, extras: false, perks: ['20 simulações por dia', 'Tudo do plano Grátis']},
-  premium: {id: 'premium', name: 'Premium', price: 25.9, sims: 20, export: true, extras: true, perks: ['20 simulações por dia', 'Salvar/exportar arquivos (G-code, STL, 3MF, pacote ZIP)', 'Enviar para a impressora (compartilhar, salvar no cartão, OctoPrint, Moonraker)', 'Configurações extras de fatiamento', 'Tudo do plano Pro']}
+  free: {id: 'free', name: 'Grátis', price: 0, sims: 5, parallel: 1, export: false, extras: false, perks: ['5 simulações por dia', 'Todas as impressoras e perfis', 'Visualizador, análise de suporte e orçamento']},
+  pro: {id: 'pro', name: 'Pro', price: 15, sims: 20, parallel: 3, export: false, extras: false, perks: ['20 simulações por dia', 'Lotes de mesas até 2,5x mais rápidos (conforme o aparelho)', 'Tudo do plano Grátis']},
+  premium: {id: 'premium', name: 'Premium', price: 25.9, sims: 20, parallel: 6, export: true, extras: true, perks: ['20 simulações por dia', 'Lotes de mesas até 4x mais rápidos (conforme o aparelho)', 'Salvar/exportar arquivos (G-code, STL, 3MF, pacote ZIP)', 'Enviar para a impressora (compartilhar, salvar no cartão, OctoPrint, Moonraker)', 'Configurações extras de fatiamento', 'Tudo do plano Pro']}
 };
 const K_USERS = 'printos_users', K_SESSION = 'printos_session';
 const load = () => { try { return JSON.parse(localStorage.getItem(K_USERS) || '{}'); } catch (e) { return {}; } };

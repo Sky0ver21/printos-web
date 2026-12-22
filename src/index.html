@@ -137,6 +137,22 @@ canvas{outline-offset:2px}
 .qtable td{padding:12px;text-align:right;border-top:1px solid var(--line);white-space:nowrap;color:var(--tx)}
 .qtable th:first-child,.qtable td:first-child{text-align:left;white-space:normal;font-family:var(--f-t);font-style:italic}
 .qtable tr.qrow{cursor:pointer}.qtable tr.qrow:hover{background:#ffffff08}.qtable tr.cur{background:var(--acc-bg);box-shadow:3px 0 0 var(--acc) inset}
+/* calculadora de orcamento */
+.qlab{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:0 0 8px}
+.qpick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px}
+.qpick button{flex:none;text-align:left;background:var(--field);color:var(--sub);box-shadow:0 0 0 1px var(--line2) inset;clip-path:none;border-radius:10px;padding:10px 14px;line-height:1.35}
+.qpick button.on{background:var(--acc-bg);box-shadow:0 0 0 2px var(--acc) inset;color:var(--tx)}
+.qpick small{display:block;color:var(--mut);font-weight:500}
+.qhero{border:1px solid var(--pat-lo);background:var(--pat-bg);border-radius:16px;padding:22px;text-align:center;margin:8px 0 18px}
+.qhero>small{color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.qtotal{font:600 46px/1.15 var(--f-m);color:#7fe0d1;margin:4px 0}
+.qper{color:var(--tx);font-weight:600}
+.qprofit{color:var(--mut);font-size:13px;margin:4px 0 14px}
+.qctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-bottom:14px}
+.stepper{display:flex;gap:8px}.stepper button{min-width:52px;font-size:22px;clip-path:none;border-radius:10px}.stepper input{text-align:center;font-size:20px;min-width:0}
+.qchips{display:flex;gap:6px;flex-wrap:wrap}.qchips button{flex:1;min-width:64px;clip-path:none;border-radius:10px}
+.qbreak{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)}.qbreak.sum{font-weight:700;color:var(--tx)}
+@media(min-width:721px){.qpick{flex-wrap:wrap;overflow:visible}}
 /* planos e janelas */
 .modal{position:fixed;inset:0;background:#000000cc;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto;z-index:50}
 .mbox{background:var(--card);border:1px solid var(--line2);border-radius:18px;padding:28px;width:100%;max-width:900px;position:relative;box-shadow:0 30px 80px #000}
@@ -167,6 +183,7 @@ footer .fb{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var
 @media print{
   body{background:#fff!important;color:#000!important;padding:0}header,.steps,footer,.bar,#toast,details,#qCv,.no-print,#qInputs{display:none!important}
   section{display:none!important}#p6{display:block!important}
+  #qPickBox{display:none}.qhero{background:#fff!important;border-color:#bbb}.qtotal,.qper{color:#000!important}
   .card,.res,.kv div{background:#fff!important;border:1px solid #bbb!important;box-shadow:none!important;color:#000!important}
   h2,h3,b,td,th,.kv b{color:#000!important}.kv small,.note,p.sub{color:#444!important}
   .tw{overflow:visible}.qtable th{background:#eee!important}
@@ -295,14 +312,29 @@ footer .fb{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var
 
 <section id="p6" class="hide">
   <div class="card"><span class="eyebrow">Etapa 5 · Orçamento</span><h2>Orçamento</h2>
-    <p class="sub">Quanto custa e quanto cobrar por cada mesa de impressão e por peça. Os valores dos custos são exemplos: ajuste para os seus (ficam salvos neste navegador).</p>
+    <p class="sub">Escolha a quantidade e o lucro: o preço aparece na hora.</p>
     <div id="qEmpty" class="note">Faça uma simulação primeiro (aba <b>Peça</b> → <b>Fatiar e orçar</b>).</div>
     <div id="qBody" class="hide">
-      <div class="tw"><table class="qtable" id="qTable"></table></div>
-      <div class="note">Clique numa linha para ver o detalhe. "Mesa" é uma impressão inteira, com todas as peças dela.</div>
-      <div id="qDetail"></div>
-      <div class="res" style="padding:10px"><canvas id="qCv" role="img" aria-label="Visualização 3D da mesa com as peças do orçamento" style="width:100%;height:300px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas><div class="note" id="qViewInfo"></div></div>
-      <details class="adv" open><summary>Meus custos</summary><div class="row3" id="qInputs"></div></details>
+      <div id="qPickBox"><div class="qlab">Qual mesa?</div><div class="qpick" id="qPick"></div></div>
+      <div class="qhero">
+        <small>Cobrar do cliente</small>
+        <div class="qtotal" id="qTotal" aria-live="polite"></div>
+        <div class="qper" id="qPer"></div>
+        <div class="qprofit no-print" id="qProfit"></div>
+        <button id="qcopy" class="no-print">Copiar texto para o cliente</button> <span class="note" id="qmsg" aria-live="polite"></span>
+      </div>
+      <div class="qctl no-print">
+        <div><label class="qlab" for="qQty">Quantas peças?</label>
+          <div class="stepper"><button type="button" class="ghost" id="qMinus" aria-label="Menos uma peça">−</button><input id="qQty" type="number" min="1" step="1" inputmode="numeric"><button type="button" class="ghost" id="qPlus" aria-label="Mais uma peça">+</button></div>
+          <div class="note" id="qMesas"></div></div>
+        <div><div class="qlab">Seu lucro sobre o custo</div>
+          <div class="qchips" id="qMargins"></div>
+          <div class="note">Outro valor: <input id="qMargem" type="number" min="0" step="any" aria-label="Margem de lucro em porcentagem" style="width:90px;display:inline-block;padding:6px 8px"> %</div></div>
+      </div>
+      <details class="adv"><summary>Como chegamos nesse valor</summary><div id="qDetail"></div></details>
+      <details class="adv"><summary>Meus custos (filamento, energia, máquina)</summary><div class="note">São valores de exemplo: ajuste para os seus. Ficam salvos neste navegador.</div><div class="row3" id="qInputs"></div></details>
+      <details class="adv" id="qCmp"><summary>Comparar todas as mesas</summary><div class="tw"><table class="qtable" id="qTable"></table></div></details>
+      <details class="adv" id="qViewBox"><summary>Ver a mesa em 3D</summary><canvas id="qCv" role="img" aria-label="Visualização 3D da mesa com as peças do orçamento" style="width:100%;height:300px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas><div class="note" id="qViewInfo"></div></details>
     </div>
   </div>
   <div class="bar no-print"><button class="ghost" id="btnBack6"><svg class="ic"><use href="#i-left"/></svg>Resultado</button><div><button class="ghost" id="btnPrintQ"><svg class="ic"><use href="#i-print"/></svg>Imprimir / salvar PDF</button><button id="btnNew"><svg class="ic"><use href="#i-reset"/></svg>Nova simulação</button></div></div>
