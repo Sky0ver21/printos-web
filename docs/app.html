@@ -304,8 +304,8 @@ footer .fb{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var
 
 <section id="p4" class="hide">
   <div class="card"><span class="eyebrow">Etapa 3 · Peça</span><h2>Peça e mesa</h2><p class="sub">Abra o arquivo e veja como as peças ficam na mesa. Ele é processado aqui no navegador e não é enviado para nenhum servidor.</p>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="pickFile"><svg class="ic"><use href="#i-up"/></svg>Abrir arquivo (.stl / .3mf / .zip)</button><span class="note" id="fname" style="margin:0"></span><button class="ghost sm hide" id="btnClearFile"><svg class="ic"><use href="#i-x"/></svg>Remover</button></div>
-    <input id="file" type="file" accept=".3mf,.stl,.zip" style="display:none">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="pickFile"><svg class="ic"><use href="#i-up"/></svg>Abrir arquivo (STL, 3MF, G-code ou ZIP)</button><span class="note" id="fname" style="margin:0"></span><button class="ghost sm hide" id="btnClearFile"><svg class="ic"><use href="#i-x"/></svg>Remover</button></div>
+    <input id="file" type="file" style="display:none">
     <div id="plateRow" class="hide"><label>O que fatiar</label><select id="plate"></select></div>
     <div class="note" id="orig"></div>
     <div id="actions" class="hide">
@@ -332,7 +332,7 @@ footer .fb{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var
 <section id="p6" class="hide">
   <div class="card"><span class="eyebrow">Etapa 5 · Orçamento</span><h2>Orçamento</h2>
     <p class="sub">Escolha a quantidade e o lucro: o preço aparece na hora.</p>
-    <div class="qsrc no-print"><button type="button" class="ghost sm" id="btnGcode">Importar G-code pronto</button><button type="button" class="ghost sm" id="btnManual">Digitar tempo e peso</button><input type="file" id="gcodeFile" accept=".gcode,.gco,.g" hidden></div>
+    <div class="qsrc no-print"><button type="button" class="ghost sm" id="btnGcode">Importar G-code pronto</button><button type="button" class="ghost sm" id="btnManual">Digitar tempo e peso</button><input type="file" id="gcodeFile" hidden></div>
     <div id="qEmpty" class="note">Fatie uma peça aqui (menu → <b>Subir arquivo</b>), importe um G-code pronto ou digite o tempo e o peso.</div>
     <div id="qBody" class="hide">
       <div id="qPickBox"><div class="qlab">Qual mesa?</div><div class="qpick" id="qPick"></div></div>

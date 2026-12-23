@@ -251,7 +251,12 @@ $('file').onchange = async () => {
   $('fname').textContent = 'Lendo ' + f.name + '...'; $('analysis').innerHTML = ''; resetResult(); selRot = null; CAND = []; trisCache = new Map(); jobs = []; cur = -1;
   if (viewer) { viewer.dispose(); viewer = null; }
   try {
-    model = await openModel(f); plates = await listPlates(model);
+    const aberto = await openModel(f);
+    if (aberto.kind === 'gcode') {   // ja fatiado: nao ha o que fatiar, vai direto para o orcamento
+      $('fname').textContent = f.name + ': G-code pronto, aberto no Orçamento.' + (aberto.mais ? ` O ZIP tem mais ${aberto.mais} G-code(s): envie cada um separado.` : ''); $('actions').classList.add('hide'); $('file').value = '';
+      const dt = new DataTransfer(); dt.items.add(new File([aberto.text], f.name.replace(/(\.(3mf|zip|gcode|gco|g))+$/i, '') + '.gcode')); $('gcodeFile').files = dt.files; $('gcodeFile').dispatchEvent(new Event('change')); show(6); return;
+    }
+    model = aberto; plates = await listPlates(model);
     $('fname').textContent = f.name + ' (' + (f.size / 1e6).toFixed(1) + ' MB)' + (model.kind === 'bundle' ? ` — ${model.parts.length} arquivo(s) no ZIP, ${plates.length} peça(s)/mesa(s)` : '');
     $('plate').innerHTML = (plates.length > 1 ? `<option value="together">Todas juntas na mesma mesa (${plates.length})</option><option value="all">Todas, cada uma em uma mesa (${plates.length})</option>` : '') + plates.map(p => `<option value="${p.n}">${plates.length > 1 ? p.n + ' — ' : ''}${esc(p.name)}</option>`).join('');
     if (plates.length > 1) $('plate').value = 'together';

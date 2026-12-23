@@ -127,7 +127,7 @@ footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--mut);fon
 </div></section>
 
 <section id="testar"><div class="wrap"><h2>Teste com a sua peça</h2><p class="lead">Solte o arquivo aqui. Ele fica no seu aparelho e abre no sistema.</p>
-  <label class="drop" id="drop" tabindex="0"><b>Solte seu STL ou 3MF</b>ou toque para escolher o arquivo<input type="file" id="lpFile" accept=".stl,.3mf,.zip" hidden></label>
+  <label class="drop" id="drop" tabindex="0"><b>Solte seu STL, 3MF, G-code ou ZIP</b>ou toque para escolher o arquivo<input type="file" id="lpFile" hidden></label>
   <p class="lead" id="lpMsg" role="status" style="margin-bottom:0">Sem cartão. Sem instalação.</p>
 </div></section>
 </main>
@@ -137,7 +137,6 @@ footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--mut);fon
 const drop = document.getElementById('drop'), inp = document.getElementById('lpFile'), msg = document.getElementById('lpMsg');
 function send(f) {
   if (!f) return;
-  if (!/\.(stl|3mf|zip)$/i.test(f.name)) { msg.textContent = 'Formato não aceito. Use STL, 3MF ou ZIP.'; return; }
   msg.textContent = 'Abrindo ' + f.name + '...';
   const req = indexedDB.open('printos', 1);
   req.onupgradeneeded = () => req.result.createObjectStore('pend');

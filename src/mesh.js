@@ -3,24 +3,44 @@ import JSZip from 'jszip';
 
 const num = s => parseFloat(s);
 
-export async function openModel(file) {
-  const buf = await file.arrayBuffer();
-  const name = file.name;
-  if (/\.stl$/i.test(name)) return {kind: 'stl', name, buf};
-  if (/\.3mf$/i.test(name)) return {kind: '3mf', name, buf, zip: await JSZip.loadAsync(buf)};
-  if (/\.zip$/i.test(name)) {   // ZIP com varios STL / 3MF dentro: cada arquivo (e cada mesa de um 3MF) vira uma "mesa"
-    const z = await JSZip.loadAsync(buf), parts = [];
-    for (const path of Object.keys(z.files).sort()) {
-      const f = z.files[path];
-      if (f.dir || /(^|\/)(__MACOSX|\.)/.test(path) || !/\.(stl|3mf)$/i.test(path)) continue;
-      if (parts.length >= 60) break;
-      const b = await f.async('arraybuffer'), short = path.split('/').pop();
-      parts.push(/\.stl$/i.test(short) ? {kind: 'stl', name: short, buf: b} : {kind: '3mf', name: short, buf: b, zip: await JSZip.loadAsync(b)});
-    }
-    if (!parts.length) throw new Error('O ZIP não tem nenhum arquivo .stl ou .3mf.');
-    return {kind: 'bundle', name, parts};
+// Quem decide o tipo e o conteudo, nao o nome: o celular salva 3MF como .zip ou sem extensao. Mesmas regras do PrintOS Cinema.
+const EXT = /(\.(stl|3mf|gcode|gco|g|bgcode|zip))+$/i;
+const OUTROS = [['Rar!', 'Este arquivo é um RAR. Extraia e envie os arquivos de dentro, ou compacte como ZIP.'], ['7z\xbc\xaf', 'Este arquivo é um 7z. Extraia e envie os arquivos de dentro, ou compacte como ZIP.'], ['GCDE', 'Este é um G-code binário da Prusa. No fatiador, desligue o G-code binário e exporte de novo.'], ['ISO-10303', 'Este é um arquivo STEP. Abra no programa de desenho e exporte como STL ou 3MF.'], ['<!doctype html', 'Isto é uma página da internet, não a peça. Baixe o arquivo de novo pelo botão de download do site.'], ['<html', 'Isto é uma página da internet, não a peça. Baixe o arquivo de novo pelo botão de download do site.']];
+async function abrir(buf, name) {
+  const b = new Uint8Array(buf);
+  if (b.length >= 84) { const n = new DataView(buf).getUint32(80, true); if (n && b.length === 84 + 50 * n) return {kind: 'stl', name, buf}; }
+  if (b[0] === 80 && b[1] === 75) {
+    let zip; try { zip = await JSZip.loadAsync(buf); } catch { throw new Error('Este arquivo está incompleto ou danificado. Baixe ou exporte de novo.'); }
+    const nomes = Object.keys(zip.files), modelos = nomes.filter(n => /\.model$/i.test(n)), gs = nomes.filter(n => /^\/?Metadata\/[^/]*\.gcode$/i.test(n)).sort();
+    const solto = nomes.some(n => /\.(stl|3mf)$/i.test(n)) && !nomes.some(n => /^\/?(\[Content_Types\]\.xml|_rels\/\.rels|3D\/)/i.test(n));   // pasta compactada, nao um 3MF
+    if (solto || !modelos.length && !gs.length) return {kind: 'zip', name, zip};
+    if (gs.length) { let tem = false; for (const n of modelos) if (!tem && (await zip.files[n].async('string')).search(/<triangle\s/) >= 0) tem = true; if (!tem) return {kind: 'gcode', name, text: await zip.files[gs[0]].async('string')}; }
+    return {kind: '3mf', name, buf, zip};
   }
-  throw new Error('Formato não suportado. Use .stl, .3mf ou um .zip com eles');
+  const t = new TextDecoder('latin1').decode(b.subarray(0, 4e6)), ini = t.slice(0, 4096).trimStart().toLowerCase();
+  for (const [m, aviso] of OUTROS) if (ini.startsWith(m.toLowerCase())) throw new Error(aviso);
+  if (ini.startsWith('solid') && /\bfacet\b/i.test(t)) return {kind: 'stl', name, buf};
+  if (!t.includes('\0') && /^\s*(G0*[0-3]\s*[XYZEF]|G28|G9[0-2]\b|M10[49]\b|M8[23]\b|M1[49]0\b)/im.test(t)) return {kind: 'gcode', name, text: new TextDecoder().decode(b)};
+  if (/\.stl$/i.test(name) && b.length > 84) return {kind: 'stl', name, buf};
+  throw new Error('Este arquivo não abre aqui. Use STL, 3MF, G-code ou ZIP.');
+}
+export async function openModel(file) {
+  const name = file.name, m = await abrir(await file.arrayBuffer(), name);
+  if (m.kind !== 'zip') return m;
+  const parts = [], gcodes = [];   // ZIP: cada arquivo (e cada mesa de um 3MF) vira uma "mesa"; ZIP dentro de ZIP tambem
+  const entrar = async (zip, nivel) => {
+    for (const path of Object.keys(zip.files).sort()) {
+      const f = zip.files[path], short = path.split('/').pop();
+      if (f.dir || /(^|\/)(__MACOSX|\.)/.test(path) || !(EXT.test(short) || !short.includes('.'))) continue;
+      if (parts.length >= 60) break;
+      let p; try { p = await abrir(await f.async('arraybuffer'), short); } catch { continue; }
+      if (p.kind === 'zip') { if (nivel < 3) await entrar(p.zip, nivel + 1); } else (p.kind === 'gcode' ? gcodes : parts).push(p);
+    }
+  };
+  await entrar(m.zip, 0);
+  if (!parts.length && gcodes.length) return {...gcodes[0], mais: gcodes.length - 1};
+  if (!parts.length) throw new Error('O ZIP não tem nenhum arquivo STL, 3MF ou G-code que eu consiga abrir.');
+  return {kind: 'bundle', name, parts};
 }
 
 async function text(zip, path) {
@@ -33,7 +53,7 @@ export async function listPlates(model) {
     model.flat = [];
     for (const part of model.parts) for (const pl of await listPlates(part)) {
       const multi = part.kind === '3mf' && pl.name;
-      model.flat.push({n: model.flat.length + 1, name: part.name.replace(/\.(stl|3mf)$/i, '') + (part.kind === '3mf' ? ' · mesa ' + pl.n + (multi ? ' — ' + pl.name : '') : ''), origMin: pl.origMin, origG: pl.origG, sub: part, subPlate: pl.n});
+      model.flat.push({n: model.flat.length + 1, name: part.name.replace(EXT, '') + (part.kind === '3mf' ? ' · mesa ' + pl.n + (multi ? ' — ' + pl.name : '') : ''), origMin: pl.origMin, origG: pl.origG, sub: part, subPlate: pl.n});
     }
     return model.flat;
   }
