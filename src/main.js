@@ -12,6 +12,7 @@ import {MACHINES, TROCADOR, machineById, idealName} from './machines.js';
 import {corPorTraco, corPorAltura, unificarCores, trocas, porCor, hexRgb, LIMIAR_TROCA} from './cores.js';
 import * as A from './account.js';
 import * as X from './exporter.js';
+import * as D from './dados.js';
 import JSZip from 'jszip';
 import {initExtras} from './extras.js';
 
@@ -19,6 +20,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const MAX_COPIAS = +$('copies').max;
 
+D.migrar();   // antes de qualquer gravacao: anota de quem sao os dados de antes da separacao por conta
 let S = {machines: [], cw: 220, cd: 220, ch: 250, material: 'PLA', nozzle: 220, bed: 85, done: false};
 try { Object.assign(S, JSON.parse(localStorage.getItem('printos') || '{}')); } catch (e) {}
 if (!Array.isArray(S.machines)) S.machines = S.machine ? [S.machine] : [];
@@ -34,7 +36,7 @@ const getMachines = () => S.machines.map(id => resolve(machineById(id)));
 let viewMode = 'model', viewColor = FILAMENT_COLORS[0][1], ans = {}, rec = null, model = null, plates = [], trisCache = new Map(), CAND = [], selRot = null, viewer = null, jobs = [], cur = -1;
 
 const TAB_OF = {1: 1, 2: 2, 3: 2, 4: 3, 5: 4, 6: 5};
-let maxTab = 1, pendingFile = null, curQuote = null;
+let maxTab = 1, pendingFile = null, curQuote = null, precos = D.le(D.PRECOS, {});
 const manual = [];   // orcamentos de G-code importado ou digitados (sem fatiar aqui)
 function show(n) {
   if (n > 1 && n < 5 && !S.machines.length) { n = 1; toast('Escolha a sua impressora para continuar.'); }
@@ -108,12 +110,24 @@ $('aGo').onclick = async () => {
   try {
     $('aGo').disabled = true;
     if (authMode === 'up') await A.signup($('aName').value, $('aEmail').value, $('aPass').value); else await A.login($('aEmail').value, $('aPass').value);
-    modal('mAuth', false); $('aPass').value = ''; renderAcct(); loadProfiles(); const f = afterAuth; afterAuth = null; if (f) f();
+    const nova = authMode === 'up';
+    modal('mAuth', false); $('aPass').value = ''; D.assume(); trazDados(nova); mudouConta(); const f = afterAuth; afterAuth = null; if (f) f();
   } catch (e) { $('aMsg').textContent = e.message; $('aMsg').classList.remove('hide'); }
   $('aGo').disabled = false;
 };
 ['aName', 'aEmail', 'aPass'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('aGo').click(); }));
 $('btnPlans').onclick = () => openPlans();
+// Conta nova leva o que foi feito sem conta. Em conta que ja existe, pergunta: o aparelho pode ter sido usado por outra pessoa.
+function trazDados(nova) {
+  if (!D.temSemConta() || !(nova || confirm(`Há orçamentos, estoque ou preços salvos sem conta neste navegador. Trazer para a conta de ${A.current().name}?`))) return;
+  toast(D.trazerSemConta() ? 'O que você fez sem conta agora está na sua conta.' : 'Falta espaço neste navegador. O que faltou trazer continua salvo sem conta.');
+}
+// Dados de quem esta na conta agora, com a peca que esta na tela.
+function mudouConta() { D.assume(); precos = D.le(D.PRECOS, {}); renderAcct(); loadProfiles(); redesenha(); if (!$('p6').classList.contains('hide')) renderQuoteScreen(); }
+// Entraram ou sairam em outra aba: quem saiu nao deixa nada na tela nem mistura dados com quem entrou.
+function confereConta() { if (document.hidden || A.conta() === D.dono()) return; if (D.dono()) location.reload(); else mudouConta(); }
+window.addEventListener('storage', e => { if (e.key === null || e.key === 'printos_session' || e.key === 'printos_users') confereConta(); });
+document.addEventListener('visibilitychange', confereConta);
 
 function openPlans(msg) {
   $('plansMsg').innerHTML = msg || 'Escolha o plano. <b>Demonstração:</b> o pagamento é simulado, nenhuma cobrança real é feita.';
@@ -146,7 +160,7 @@ function openAcct() {
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="acPlans">Planos</button><button class="ghost" id="acOut">Sair</button><button class="ghost" id="acReset" title="Só para testar o produto">Zerar contador de hoje (teste)</button></div>
     <div class="note">Conta de demonstração, salva só neste navegador. Em um lançamento real, conta e pagamento passariam a ser feitos em servidor.</div>`;
   $('acPlans').onclick = () => { modal('mAcct', false); openPlans(); };
-  $('acOut').onclick = () => { A.logout(); modal('mAcct', false); renderAcct(); loadProfiles(); };
+  $('acOut').onclick = () => { if ((model || jobs.length || manual.length) && !confirm('Sair limpa a peça e os resultados que estão na tela. Sair mesmo?')) return; A.logout(); D.migrar(); location.reload(); };
   $('acReset').onclick = () => { A.resetToday(); modal('mAcct', false); renderAcct(); };
   modal('mAcct', true);
 }
@@ -463,7 +477,7 @@ function renderExport() {
     $('exUp').onclick = () => openPlans('Outros formatos e envio direto para a impressora fazem parte do plano Premium.');
     return;
   }
-  const cfg = (() => { try { return JSON.parse(localStorage.getItem('printos_send') || '{}'); } catch (e) { return {}; } })();
+  const cfg = D.le(D.SEND, {});
   const ctx = ctxOf(j);
   box.innerHTML = `<h3 style="margin:0 0 4px;font-size:16px">Salvar e enviar — ${esc(j.mach.name)} <span class="badge ok">Premium</span></h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -494,7 +508,7 @@ function renderExport() {
   $('sdGo').onclick = async () => {
     const type = $('sdType').value, url = $('sdUrl').value.trim(), key = $('sdKey').value.trim();
     if (!/^https?:\/\//.test(url)) { $('sdMsg').textContent = 'Informe o endereço, ex.: http://192.168.0.50'; return; }
-    localStorage.setItem('printos_send', JSON.stringify({type, url, key}));
+    if (!D.grava(D.SEND, {type, url, key})) toast('Endereço não salvo: falta espaço neste navegador.');
     if (!podeGcode([j])) return;
     try { $('sdMsg').textContent = 'Enviando...'; const f = await X.buildFile('gcode', ctx); const go = $('sdPrint').checked;
       if (type === 'octo') await X.sendOctoPrint(url, key, f.blob, f.filename, go); else await X.sendMoonraker(url, f.blob, f.filename, go);
@@ -591,10 +605,11 @@ function showCert(data, tris, j) {
 
 /* =================== tela de orcamento =================== */
 let qSel = 0, qView = null;
-const getQ = () => Object.assign({}, DEFAULT_QUOTE, S.quote || {});
+const getQ = () => Object.assign({}, DEFAULT_QUOTE, precos);
+const gravaQ = q => { precos = q; if (!D.grava(D.PRECOS, q)) toast('Preços não salvos: falta espaço neste navegador.'); };   // S.quote e a copia antiga: ninguem mais mexe nela
 function closeQ() { if (qView) { qView.dispose(); qView = null; } }
 const QF = [['kg', 'Filamento (R$/kg)'], ['kwh', 'Energia (R$/kWh)'], ['watts', 'Consumo médio (W)'], ['hora', 'Máquina (R$/hora)'], ['falha', 'Falhas/perdas (%)'], ['fixo', 'Extras por peça (R$): embalagem, argola...'], ['mao', 'Seu trabalho por peça (min): limpar, lixar'], ['horaTrab', 'Sua hora de trabalho (R$)'], ['taxa', 'Taxa do canal de venda (%)'], ['taxaFixa', 'Taxa fixa por peça vendida (R$)']];
-const setQ = (k, v) => { const q = getQ(); q[k] = v; S.quote = q; saveS(); drawQuote(); };
+const setQ = (k, v) => { const q = getQ(); q[k] = v; gravaQ(q); drawQuote(); };
 const okJobs = () => [...jobs.filter(j => j.ok), ...manual];
 function renderQuoteScreen() {
   const ok = okJobs();
@@ -781,7 +796,7 @@ $('btnClearFile').onclick = () => {
   $('fname').textContent = ''; $('orig').textContent = ''; $('analysis').innerHTML = ''; $('actions').classList.add('hide'); $('plateRow').classList.add('hide'); $('btnClearFile').classList.add('hide'); toast('Arquivo removido.');
 };
 fixLabels(); initOpts();
-initExtras({
+const redesenha = initExtras({
   show, toast, modal,
   // 5 vistas da mesa (so as pecas, sem suportes); G-code importado ou valores digitados nao tem modelo 3D
   snapshots: (j, front = 0) => {
@@ -799,7 +814,7 @@ initExtras({
   goStep: go,
   openFile: () => { if (rec && S.machines.length) { show(4); $('file').click(); } else { show(S.done ? 2 : 1); toast('Escolha a impressora e o perfil; depois envie o arquivo.'); } },
   current: () => curQuote,
-  addManual: j => { manual.push({...j, ok: true, manual: true, layer: 0.2, plate: 'm' + manual.length, plateName: j.base, mach: {id: 'manual', custom: true, name: j.base, w: 220, d: 220}}); qSel = okJobs().length - 1; const q = getQ(); q.qtd = 0; S.quote = q; saveS(); show(6); },
+  addManual: j => { manual.push({...j, ok: true, manual: true, layer: 0.2, plate: 'm' + manual.length, plateName: j.base, mach: {id: 'manual', custom: true, name: j.base, w: 220, d: 220}}); qSel = okJobs().length - 1; const q = getQ(); q.qtd = 0; gravaQ(q); show(6); },
   quoteParam: (k, v) => { setQ(k, v); const i = document.querySelector('[data-q=' + k + ']'); if (i) i.value = k === 'taxa' ? Math.min(90, Math.max(0, v)) : v; }
 });
 show(S.done ? 2 : 1);

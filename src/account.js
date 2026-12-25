@@ -37,6 +37,8 @@ export async function login(email, pw) {
 }
 export const logout = () => localStorage.removeItem(K_SESSION);
 export function current() { const e = localStorage.getItem(K_SESSION); const u = e && load()[e]; return u || null; }
+// Quem esta usando: o e-mail da conta aberta, ou '' sem conta. E a chave que separa os dados de cada um (dados.js).
+export const conta = () => { try { return current() ? localStorage.getItem(K_SESSION) : ''; } catch (e) { return ''; } };
 function update(fn) { const e = localStorage.getItem(K_SESSION); const all = load(); if (!e || !all[e]) return null; fn(all[e]); save(all); return all[e]; }
 
 // Relogio que nao anda para tras: guarda o maior horario ja visto (v) e o ultimo lido no aparelho (u). Voltar a data nao libera vagas.
