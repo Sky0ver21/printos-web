@@ -7,6 +7,7 @@ import {parseGcode} from './gcode.js';
 import {certify} from './certify.js';
 import {layoutBed, concatTris, maxCopies} from './layout.js';
 import {createViewer, LEGEND, FILAMENT_COLORS} from './viewer.js';
+import {agrupar, distribuir, materializar, itemMesa, mover} from './mesas.js';
 import {DEFAULT_QUOTE, calcMesa, quoteTextMesa, fm, brl} from './quote.js';
 import {MACHINES, TROCADOR, machineById, idealName} from './machines.js';
 import {corPorTraco, corPorAltura, unificarCores, trocas, porCor, hexRgb, LIMIAR_TROCA} from './cores.js';
@@ -306,7 +307,7 @@ async function abrirArquivo(f) {
       $('fname').textContent = f.name + ': G-code pronto, aberto no Orçamento.' + (aberto.mais ? ` O ZIP tem mais ${aberto.mais} G-code(s): envie cada um separado.` : ''); $('actions').classList.add('hide');
       const dt = new DataTransfer(); dt.items.add(new File([aberto.text], f.name.replace(/(\.(3mf|zip|gcode|gco|g))+$/i, '') + '.gcode')); $('gcodeFile').files = dt.files; $('gcodeFile').dispatchEvent(new Event('change')); show(6); return;
     }
-    model = aberto; arquivoMB = f.size / 1e6; plates = await listPlates(model);
+    resetMesas(); model = aberto; arquivoMB = f.size / 1e6; plates = await listPlates(model);
     $('fname').textContent = f.name + ' (' + (f.size / 1e6).toFixed(1) + ' MB)' + (model.kind === 'bundle' ? ` — ${model.parts.length} arquivo(s) no ZIP, ${plates.length} peça(s)/mesa(s)` : '');
     if (model.fora) $('fname').textContent += ` Atenção! ${model.fora} arquivo(s) de peça ficaram de fora pelo limite de 60.`;
     $('plate').innerHTML = (plates.length > 1 ? `<option value="together">Todas juntas na mesma mesa (${plates.length})</option><option value="all">Todas, cada uma em uma mesa (${plates.length})</option>` : '') + plates.map(p => `<option value="${p.n}">${plates.length > 1 ? p.n + ' — ' : ''}${esc(p.name)}</option>`).join('');
@@ -315,7 +316,7 @@ async function abrirArquivo(f) {
     showOrig(); $('actions').classList.remove('hide'); $('btnClearFile').classList.remove('hide'); $('copies').value = 1; cores.cortes = []; cores.troca = {}; await drawBed();
   } catch (e) { $('fname').textContent = 'Erro: ' + e.message; $('actions').classList.add('hide'); }
 }
-$('plate').onchange = () => { selRot = null; CAND = []; $('analysis').innerHTML = ''; showOrig(); drawBed(); };
+$('plate').onchange = () => { resetMesas(); selRot = null; CAND = []; $('analysis').innerHTML = ''; showOrig(); drawBed(); };
 function showOrig() { const p = plates.find(x => x.n == plateNum()); $('orig').textContent = $('plate').value === 'together' ? 'Todas as peças vão juntas na mesma mesa: 1 simulação por impressora.' : $('plate').value === 'all' ? 'Vai fatiar cada peça/mesa separadamente, para cada impressora marcada. Cada fatiamento conta como 1 simulação.' : (p && p.origMin ? `No arquivo original: ${fm(p.origMin)} · ${p.origG} g` : ''); }
 async function loadTris(n) { n = n || plateNum(); if (!trisCache.has(n)) trisCache.set(n, await getTriangles(model, n)); return trisCache.get(n); }
 
@@ -393,17 +394,94 @@ async function buildItems(which, rot, count) {
   return out;
 }
 const bedMach = () => { const ms = getMachines(); return ms[Math.min(+$('bedSel').value || 0, ms.length - 1)]; };
+const separados = new WeakMap();
+let planosMesas = new Map(), abaMesa = 0;
+function resetMesas() {
+  planosMesas.clear();
+  $('moverMesa').onclick = null;
+  $('abasMesas').innerHTML = '';
+  abaMesa = 0;
+  $('modoMesas').value = 'junto';
+  $('umaMesa').checked = false;
+  $('mesasBox').classList.add('hide');
+}
+const dividir = () => $('modoMesas').value === 'dividir' && $('plate').value !== 'all';
+async function gruposAtuais() {
+  if ($('plate').value === 'all') return [];
+  const grupos = [];
+  for (const n of whichNow() === 'together' ? plates.map(p => p.n) : [whichNow()]) {
+    const T = await loadTris(n);
+    if (!separados.has(T)) separados.set(T, agrupar(T));
+    grupos.push(...separados.get(T));
+  }
+  return grupos;
+}
+function planoMesas(m, grupos, cps) {
+  const rot = whichNow() === 'together' ? null : selRot;
+  const chave = [m.id, m.w, m.d, m.h, whichNow(), cps, rot, $('umaMesa').checked].join(':');
+  const salvo = planosMesas.get(m.id);
+  if (salvo?.chave === chave) return salvo.mesas;
+  const items = grupos.flatMap((g,i) => Array(cps).fill(itemMesa(g,i,rot)));
+  const mesas = distribuir(items, m, $('umaMesa').checked);
+  planosMesas.set(m.id, {chave, mesas});
+  return mesas;
+}
+for (const id of ['modoMesas','umaMesa']) $(id).onchange = () => {
+  abaMesa = 0;
+  planosMesas.clear();
+  drawBed();
+};
+function abas(mesas, m) {
+  abaMesa = Math.min(abaMesa, mesas.length - 1);
+  $('avisoMesas').textContent = mesas.length + ' mesa(s) nesta impressora. Cada mesa usa 1 simulação.';
+  $('abasMesas').innerHTML = mesas.map((_, i) => `<button type="button" style="flex:none;min-height:44px" class="${i === abaMesa ? '' : 'ghost'}" aria-pressed="${i === abaMesa}">Mesa ${i+1}</button>`).join('');
+  Array.from($('abasMesas').children).forEach((b,i) => {
+    b.onclick = () => { abaMesa = i; drawBed(); };
+    if (i === abaMesa) $('abasMesas').scrollLeft = b.offsetLeft - $('abasMesas').children[0].offsetLeft;
+  });
+  const atual = mesas[abaMesa];
+  $('moverBox').classList.toggle('hide', $('umaMesa').checked);
+  $('pecaMesa').innerHTML = atual.map((it,i) => `<option value="${i}">${it.name} · ${it.size.slice(0,2).map(Math.round).join('×')} mm</option>`).join('');
+  $('destinoMesa').innerHTML = mesas.map((_,i) => i === abaMesa ? '' : `<option value="${i}">Mesa ${i+1}</option>`).join('') + (atual.length > 1 ? `<option value="${mesas.length}">Nova mesa</option>` : '');
+  $('moverMesa').onclick = () => {
+    const d = +$('destinoMesa').value;
+    if (!mover(mesas, abaMesa, +$('pecaMesa').value, d, m)) return toast('A peça não cabe nessa mesa.');
+    abaMesa = d - (!atual.length && d > abaMesa ? 1 : 0);
+    drawBed();
+  };
+  return materializar(atual);
+}
 async function drawBed() {
   if (!model || !S.machines.length) return;
   const ms = getMachines(), sel = $('bedSel'), keep = sel.value;
   sel.innerHTML = ms.map((m, i) => `<option value="${i}">${esc(mname(m))} — ${m.w}×${m.d} mm</option>`).join(''); if (keep && +keep < ms.length) sel.value = keep;
   const m = bedMach(), seq = ++bedSeq;
-  const items = await buildItems(whichNow(), selRot, copiesN());
+  const grupos = await gruposAtuais();
   if (seq !== bedSeq) return;
-  const tri = items.reduce((s, i) => s + i.tris.length / 9, 0), pecas = items.length * copiesN(), fora = foraDoPlano({tri, pecas});
+  $('mesasBox').classList.toggle('hide', grupos.length < 2);
+  const split = dividir() && grupos.length > 1;
+  $('opMesas').classList.toggle('hide', !split);
+  $('orig').classList.toggle('hide', split);
+  $('btnFill').disabled = split;
+  if (!split) $('moverMesa').onclick = null;
+  let items;
+  if (split) {
+    try { items = abas(planoMesas(m, grupos, copiesN()), m); }
+    catch (e) {
+      closeBed();
+      $('avisoMesas').textContent = e.message;
+      $('abasMesas').innerHTML = '';
+      $('moverBox').classList.add('hide');
+      $('bedInfo').textContent = e.message;
+      $('btnSlice').disabled = true;
+      return;
+    }
+  } else items = await buildItems(whichNow(), selRot, copiesN());
+  if (seq !== bedSeq) return;
+  const tri = items.reduce((s, i) => s + i.tris.length / 9, 0), pecas = split ? items.length : items.length * copiesN(), fora = foraDoPlano({tri, pecas});
   $('limBox').classList.toggle('hide', !fora); $('btnSlice').disabled = !!fora || $('btnSlice').classList.contains('loading');
   if (fora) { $('limBox').innerHTML = `<b>${fora}</b><br>${proximo(plano())} <button type="button" class="sm" id="limUp">Ver planos</button>`; $('limUp').onclick = () => openPlans(fora + ' ' + proximo(plano())); }
-  $('peso').innerHTML = pesoTxt(tri * copiesN()); $('peso').classList.toggle('hide', !$('peso').innerHTML);
+  $('peso').innerHTML = pesoTxt(split ? tri : tri * copiesN()); $('peso').classList.toggle('hide', !$('peso').innerHTML);
   if (pecas > plano().maxPecas) { closeBed(); $('bedInfo').textContent = 'Diminua as cópias para ver a mesa.'; return; }
   const L = layoutBed(items, m), alt = Math.max(...items.map(i => i.size[2]));
   const q = coresDaMesa(L.placed); cores.orig = q ? q.pal : []; telaCores(alt);
@@ -441,11 +519,42 @@ function salvouGcode(js) { const n = faltaGcode(js); if (n) A.contaGcode(n); for
 function pintaGcode() { const st = A.status(), e = $('exResta'); if (e && st) e.textContent = `Restam ${st.gcodeLeft} de ${st.plan.gcode} arquivos de impressão nesta semana. Salvar o mesmo resultado de novo não conta.`; }
 // Tempo, peso e preco valem para a impressora escolhida: sempre com asterisco.
 const simNota = j => j.manual ? '' : '* Simulação. Os valores podem mudar na impressão real.';
+// Recria o STL apenas ao visualizar ou exportar.
+function gerarStlMesa(itens, mach) {
+  return () => {
+    const L = layoutBed(materializar(itens), mach);
+    return toStl(concatTris(L.placed.map(p => p.tris)), null).buf;
+  };
+}
+function nomeMesa(mach, base, numero) {
+  const nome = idealName(mach, base.slice(0, 18), 'mesa-' + numero);
+  return nome.endsWith('_mesa-' + numero) ? nome.replace('_mesa-', '-mesa-') : idealName(mach, base, 'm' + numero);
+}
+function resumoMesas() {
+  const Q = {...getQ(), qtd: 0};
+  const grupos = new Map();
+  for (const j of jobs) if (j.totalMesas && j.ok) {
+    if (!grupos.has(j.mach.id)) grupos.set(j.mach.id, []);
+    grupos.get(j.mach.id).push(j);
+  }
+  return Array.from(grupos.values(), lista => {
+    let tempo = 0, peso = 0, preco = 0;
+    const linhas = lista.map(j => {
+      const valor = calcMesa(Q, j.minutes, j.grams, j.pieces).precoMesa;
+      tempo += j.minutes; peso += j.grams; preco += valor;
+      return `<div>${j.plateName} · ${fm(j.minutes)} · ${j.grams.toFixed(1)} g · ${brl(valor)}</div>`;
+    });
+    const j = lista[0], titulo = lista.length === j.totalMesas ? 'Total' : 'Parcial';
+    return `<div class="res"><b>${esc(mname(j.mach))} · ${lista.length} de ${j.totalMesas} mesa(s)</b>
+      ${linhas.join('')}<strong>${titulo}* · ${fm(tempo)} · ${peso.toFixed(1)} g · ${brl(preco)}</strong>
+      <div class="note">* Simulação de uma impressão de cada mesa.</div></div>`;
+  }).join('');
+}
 function renderJobs() {
   const box = $('jobsBox'); if (!box) return;
   const ok = jobs.filter(j => j.ok), fastest = ok.length > 1 ? Math.min(...ok.map(j => j.minutes)) : -1, lightest = ok.length > 1 ? Math.min(...ok.map(j => j.grams)) : -1;
   const multiPlate = new Set(jobs.map(j => j.plate)).size > 1;
-  box.innerHTML = (jobs.length > 1 ? `<div class="note" style="margin-top:0"><b>Comparação</b> — ${jobs.length} resultados. Clique em "Ver" para abrir o visualizador de cada um.</div>` : '') +
+  box.innerHTML = resumoMesas() + (jobs.length > 1 && !jobs[0].totalMesas ? `<div class="note" style="margin-top:0"><b>Comparação</b> — ${jobs.length} resultados. Clique em "Ver" para abrir o visualizador de cada um.</div>` : '') +
     '<div class="jobs">' + jobs.map((j, i) => `<div class="job ${i === cur ? 'cur' : ''} ${j.ok ? '' : 'bad'}"><h4>${esc(mname(j.mach))}${multiPlate ? '<br><small style="color:var(--mut);font-weight:400">' + esc(j.plateName) + '</small>' : ''}
       ${j.ok && j.minutes === fastest ? '<span class="badge ok">mais rápida</span>' : ''}${j.ok && j.grams === lightest ? '<span class="badge ok">menos material</span>' : ''}</h4>
       ${j.ok ? `<div class="kv"><div><small>Tempo*</small><b>${fm(j.minutes)}</b></div><div><small>Filamento*</small><b>${j.grams.toFixed(1)} g</b></div><div><small>Suporte</small><b>${j.support === 'none' ? '—' : j.supportPct.toFixed(0) + '%'}</b></div><div><small>Peças na mesa</small><b>${j.pieces}</b></div></div>
@@ -461,7 +570,7 @@ async function quickSave(i) {
   const j = jobs[i]; const f = await X.buildFile('gcode', ctxOf(j)); if (!podeGcode([j])) return; X.download(f.blob, f.filename); salvouGcode([j]);
   window.__exported = (window.__exported || []).concat([f.filename + ':' + f.blob.size]); const m = $('exMsg'); if (m) m.textContent = 'Baixado: ' + f.filename + ' (vai para a pasta Downloads do aparelho).';
 }
-const ctxOf = j => ({gcode: j.g8, stl: j.stl, name: j.fname, get summary() { return `${j.cabecalho}Tempo estimado: ${fm(j.minutes)}\nFilamento: ${j.grams.toFixed(1)} g\n`; }, cx: j.mach.w / 2, cy: j.mach.d / 2, config: j.config});
+const ctxOf = j => ({gcode: j.g8, get stl() { return j.stl; }, name: j.fname, get summary() { return `${j.cabecalho}Tempo estimado: ${fm(j.minutes)}\nFilamento: ${j.grams.toFixed(1)} g\n`; }, cx: j.mach.w / 2, cy: j.mach.d / 2, config: j.config});
 
 /* =================== exportacao: G-code em todos os planos, com limite; o resto e Premium =================== */
 function renderExport() {
@@ -502,7 +611,7 @@ function renderExport() {
   const msg = t => { $('exMsg').textContent = t; };
   if ($('exBambu')) $('exBambu').onclick = async () => { try { const f = await X.buildFile('3mf', ctx); X.download(f.blob, f.filename); msg('Baixado: ' + f.filename + '. Abra no Bambu Studio.'); window.__exported = (window.__exported || []).concat([f.filename + ':' + f.blob.size]); } catch (e) { msg('Erro: ' + e.message); } };
   $('exIdeal').onclick = () => quickSave(cur).catch(e => msg('Erro: ' + e.message));
-  if ($('exAll')) $('exAll').onclick = async () => { try { const js = jobs.filter(x => x.ok); const f = await X.buildAll(js.map(x => ({folder: x.mach.id, ...ctxOf(x)}))); if (!podeGcode(js)) return; X.download(f.blob, f.filename); salvouGcode(js); msg('Baixado: ' + f.filename); } catch (e) { msg('Erro: ' + e.message); } };
+  if ($('exAll')) $('exAll').onclick = async () => { try { const js = jobs.filter(x => x.ok); const f = await X.buildAll(js.map(x => ({folder: x.mach.id, name: x.fname, gcode: x.g8, summary: ctxOf(x).summary}))); if (!podeGcode(js)) return; X.download(f.blob, f.filename); salvouGcode(js); msg('Baixado: ' + f.filename); } catch (e) { msg('Erro: ' + e.message); } };
   box.querySelectorAll('[data-fmt]').forEach(b => b.onclick = async () => { try { const g = !/^(stl|3mf)$/.test(b.dataset.fmt); const f = await X.buildFile(b.dataset.fmt, ctx); if (g && !podeGcode([j])) return; X.download(f.blob, f.filename); if (g) salvouGcode([j]); msg('Baixado: ' + f.filename); window.__exported = (window.__exported || []).concat([f.filename + ':' + f.blob.size]); } catch (e) { msg('Erro: ' + e.message); } });
   if ($('exPick')) $('exPick').onclick = async () => { try { if (!podeGcode([j])) return; const f = await X.buildFile('gcode', ctx); await X.saveAs(f.blob, f.filename); salvouGcode([j]); msg('Salvo: ' + f.filename); } catch (e) { if (e.name !== 'AbortError') msg('Erro: ' + e.message); } };
   $('exShare').onclick = async () => { try { if (!podeGcode([j])) return; const f = await X.buildFile('gcode', ctx); if (!X.canShare(f.blob)) { msg('Este navegador não compartilha arquivos. Use "Salvar no celular".'); return; } await X.share(f.blob, f.filename); salvouGcode([j]); } catch (e) { if (e.name !== 'AbortError') msg('Erro: ' + e.message); } };
@@ -557,7 +666,8 @@ function selectJob(i) {
   const j = jobs[i]; if (!j || !j.ok) return;
   cur = i; if (viewer) { viewer.dispose(); viewer = null; }
   renderJobs();
-  const data = j.multi ? j.multi.data : parseGcode(new TextDecoder().decode(j.g8));
+  let data = j.multi?.data || parseGcode(new TextDecoder().decode(j.g8));
+  if (j.multi?.corTracos) data.cor = j.multi.corTracos;
   if (viewMode === 'cores' && !j.multi) viewMode = 'model'; else if (j.multi && !j.visto) { viewMode = 'cores'; j.visto = true; }
   $('detail').innerHTML = `<div class="res" id="exportBox"></div>
       <div class="res" style="padding:10px"><div id="cert" style="margin-bottom:8px"></div><canvas id="cv" style="width:100%;height:460px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas>
@@ -571,6 +681,7 @@ function selectJob(i) {
       <div class="legend" id="legend"></div></div></div>`;
   renderExport();
   const tris = X.stlToTriangles(j.stl); for (let i = 0; i < tris.length; i += 3) { tris[i] += j.mach.w / 2; tris[i + 1] += j.mach.d / 2; }
+  if (j.totalMesas && j.multi?.col) data = corPorTraco(data, tris, j.multi.col, j.layer);
   viewer = createViewer($('cv'), data, {layerH: j.layer, bed: [j.mach.w, j.mach.d], parts: j.multi && j.multi.col ? porCor(tris, j.multi.col, j.multi.pal) : [{tris}], color: j.corUnica || viewColor, filamentos: j.multi && j.multi.pal.map(hexRgb), onInfo: m => { $('vinfo').textContent = m; }});
   if (viewer) {
     const sl = $('lay'); sl.max = viewer.layers; sl.value = viewer.layers; $('laylbl').textContent = 'Camada ' + viewer.layers + ' / ' + viewer.layers;
@@ -639,6 +750,8 @@ function renderQuoteScreen() {
   drawQuote(); drawQuoteView();
 }
 function drawQuote() {
+  $('qResumoMesas').innerHTML = resumoMesas();
+  if (jobs[0]?.totalMesas) renderJobs();
   const ok = okJobs(), Q = getQ(), rows = ok.map(j => ({j, c: calcMesa(Q, j.minutes, j.grams, j.pieces || 1)}));
   const cheapest = rows.length > 1 ? Math.min(...rows.map(r => r.c.porPeca)) : -1;
   const manyPlates = new Set(ok.map(x => x.plate)).size > 1, manyMach = new Set(ok.map(x => x.mach.id)).size > 1;
@@ -689,15 +802,14 @@ $('btnSlice').onclick = async () => {
   const R = $('result'); $('progBox').innerHTML = '<div class="res"><div id="prog">Preparando...</div><div class="progbar"><i id="pbar"></i></div></div>';
   ajustarCopias();
   const machs = getMachines(), mode = $('plate').value, plist = mode === 'together' ? ['together'] : mode === 'all' ? plates.map(p => p.n) : [plateNum()], cps = copiesN();
-  const spec = []; for (const n of plist) for (const m of machs) spec.push({n, m});
-  const allowed = Math.min(spec.length, st.left);
+  const spec = [], split = dividir();
   const support = $('suptype').value, extras = st.plan.extras ? readExtras() : null;
   try {
     for (const n of plist) {
       const lista = n === 'together' ? plates.map(p => p.n) : [n];
       let tri = 0;
       for (const id of lista) tri += (await loadTris(id)).length / 9;
-      const fora = foraDoPlano({mb: arquivoMB, tri, pecas: lista.length * cps});
+      const fora = foraDoPlano({mb: arquivoMB, tri, pecas: split ? 0 : lista.length * cps});
       if (fora) {
         $('progBox').textContent = '';
         openPlans(fora + ' ' + proximo(plano()));
@@ -705,22 +817,34 @@ $('btnSlice').onclick = async () => {
       }
     }
     if (viewer) { viewer.dispose(); viewer = null; }
+    if (split) {
+      const grupos = await gruposAtuais();
+      for (const m of machs) {
+        const mesas = planoMesas(m, grupos, cps);
+        mesas.forEach((itens, i) => {
+          const fora = foraDoPlano({pecas: itens.length});
+          if (fora) throw new Error(fora);
+          spec.push({n: plist[0], m, itens: itens.slice(), numero: i+1, totalMesas: mesas.length});
+        });
+      }
+    } else for (const n of plist) for (const m of machs) spec.push({n, m});
+    const allowed = Math.min(spec.length, st.left);
     jobs = []; cur = -1;
     // Planos pagos fatiam varias mesas ao mesmo tempo; o limite real vem do aparelho (nucleos e memoria).
     const nucleos = Math.max(1, (navigator.hardwareConcurrency || 2) - 1), memCap = window.PrintOSLeve ? 1 : (navigator.deviceMemory || 8) <= 4 ? 2 : 6;
-    const lanes = Math.max(1, Math.min(st.plan.parallel || 1, nucleos, memCap, allowed)), pct = new Array(allowed).fill(0);
+    const lanes = split ? 1 : Math.max(1, Math.min(st.plan.parallel || 1, nucleos, memCap, allowed)), pct = new Array(allowed).fill(0);
     let next = 0, done = 0;
     const paint = () => { const p = Math.round(pct.reduce((a, b) => a + b, 0) / allowed); $('prog').textContent = `Fatiando ${allowed > 1 ? done + ' de ' + allowed + ' prontas' + (lanes > 1 ? ' · ' + lanes + ' ao mesmo tempo' : '') + ' — ' : ''}${p}%`; $('pbar').style.width = p + '%'; };
     const run = async k => {
-      const {n, m: mach} = spec[k], pl = plates.find(p => p.n === n);
-      const pname = n === 'together' ? 'todas juntas' : (pl ? pl.name : String(n)), slot = jobs[k];
+      const {n, m: mach, itens, numero, totalMesas} = spec[k], pl = plates.find(p => p.n === n);
+      const pname = split ? 'Mesa ' + numero : n === 'together' ? 'todas juntas' : (pl ? pl.name : String(n)), slot = jobs[k];
       paint();
-      const job = {mach, plate: n, plateName: pname, support, ok: false, pieces: 1};
+      const job = {mach, totalMesas, plate: numero || n, plateName: pname, support, ok: false, pieces: 1};
       Object.assign(slot, job);
       let slicer = null;
       try {
         const rot = plist.length === 1 && n !== 'together' ? selRot : null;
-        const items = await buildItems(n, rot, cps), L = layoutBed(items, mach);
+        const items = split ? materializar(itens) : await buildItems(n, rot, cps), L = layoutBed(items, mach);
         if (L.fit < L.total) throw new Error(`Só cabem ${L.fit} de ${L.total} peças na ${mach.name} (${mach.w}×${mach.d}×${mach.h} mm). Reduza as cópias ou use "Encher a mesa".`);
         const {buf, size} = toStl(concatTris(L.placed.map(p => p.tris)), null);
         const brim = L.total === 1 && n !== 'together' && contactArea(items[0].T, rot) < 100;
@@ -752,14 +876,15 @@ $('btnSlice').onclick = async () => {
           multi = {pal, cortes};
         }
         if (multi && multi.pal.length === 1) { slot.corUnica = hexRgb(multi.pal[0]); multi = null; }
-        if (multi) { multi.data = data; multi.tr = trocas(data, multi.pal.length); multi.base = {grams, minutes}; multi.mach = mach.id; const s = somaTroca(multi); grams = s.grams; minutes = s.minutes; }
+        if (multi) { if (!split) multi.data = data; else if (multi.cortes) multi.corTracos = data.cor; multi.tr = trocas(data, multi.pal.length); multi.base = {grams, minutes}; multi.mach = mach.id; const s = somaTroca(multi); grams = s.grams; minutes = s.minutes; }
         const base = (model.name || 'modelo').replace(/\.(3mf|stl|zip)$/i, '').replace(/[^\w\-]+/g, '_') + (plist.length > 1 ? '_' + pname.replace(/[^\w\-]+/g, '_') : '') + (L.total > 1 ? '_x' + L.total : '');
         const byPlate = plist.length > 1 || model.kind === 'bundle';
-        const fname = idealName(mach, (byPlate && n !== 'together' ? (pl ? pl.name : 'p' + n) : (model.name || 'modelo').replace(/\.(3mf|stl|zip)$/i, '')) + (L.total > 1 ? '_x' + L.total : ''));
+        const fname = split ? nomeMesa(mach, base, numero) : idealName(mach, (byPlate && n !== 'together' ? (pl ? pl.name : 'p' + n) : (model.name || 'modelo').replace(/\.(3mf|stl|zip)$/i, '')) + (L.total > 1 ? '_x' + L.total : ''));
         const cabecalho = `PrintOS — resumo\nPeça: ${base}\nPeças na mesa: ${L.total}\nImpressora: ${mach.brand} ${mach.name} (${mach.w}x${mach.d}x${mach.h} mm)\nMaterial: ${S.material}  bico ${S.nozzle} C  mesa ${S.bed} C\nCamada ${rec.layer} mm, ${rec.walls} paredes, ${rec.infill}% preenchimento\nSuporte: ${support}\n`;
-        Object.assign(slot, {ok: true, multi, pieces: L.total, minutes, grams, supportPct: data.supportPct, g8, stl: buf, base, fname, cabecalho, layer: rec.layer, secs: ((performance.now() - t0) / 1000).toFixed(1), segments: data.n, layers: data.layers.length, noPlaceholder: !/[{]machine_|[{]material_/.test(txt),
+        Object.assign(slot, {ok: true, multi, pieces: L.total, minutes, grams, supportPct: data.supportPct, g8, stl: split ? null : buf, base, fname, cabecalho, layer: rec.layer, secs: ((performance.now() - t0) / 1000).toFixed(1), segments: data.n, layers: data.layers.length, noPlaceholder: !/[{]machine_|[{]material_/.test(txt),
           suspect: !multi && (minutes / grams) > 18 * (0.2 / rec.layer) * 1.3 * 1.6,
           config: {pieces: L.total, machine: mach.id, material: S.material, nozzleC: S.nozzle, bedC: S.bed, supportConfig: readSup(), profile: {layer: rec.layer, walls: rec.walls, infill: rec.infill, top: rec.top, bottom: rec.bottom, outer: rec.outer, inner: rec.inner, infillSpeed: rec.infillSpeed}, support, extras, engine: 'CuraEngine (WASM)'}});
+        if (split) Object.defineProperty(slot, 'stl', {enumerable:true, get: gerarStlMesa(itens, mach)});
       } catch (e) { slot.error = e && e.message || String(e); window.__err = window.__err || String(e && e.stack || e); }
       finally { if (slicer && slicer.loaded) await slicer.destroy().catch(() => {}); }
       pct[k] = 100; done++; paint();
@@ -793,7 +918,7 @@ $('btnBack6').onclick = () => show(5);
 $('btnNew').onclick = () => { resetResult(); jobs = []; cur = -1; show(4); toast('Pronto para uma nova simulação.'); };
 $('btnRestore').onclick = () => { if (!rec) return; fillFields(); writeExtras(null); writeSup(null); $('suptype').value = ans.support || 'tree'; syncSup(); $('profSel').value = ''; toast('Valores recomendados restaurados.'); };
 $('btnClearFile').onclick = () => {
-  model = null; plates = []; trisCache = new Map(); CAND = []; selRot = null; jobs = []; cur = -1; closeBed(); resetResult();
+  resetMesas(); model = null; plates = []; trisCache = new Map(); CAND = []; selRot = null; jobs = []; cur = -1; closeBed(); resetResult();
   $('fname').textContent = ''; $('orig').textContent = ''; $('analysis').innerHTML = ''; $('actions').classList.add('hide'); $('plateRow').classList.add('hide'); $('btnClearFile').classList.add('hide'); toast('Arquivo removido.');
 };
 fixLabels(); initOpts();
@@ -801,10 +926,11 @@ const redesenha = initExtras({
   show, toast, modal,
   // 5 vistas da mesa (so as pecas, sem suportes); G-code importado ou valores digitados nao tem modelo 3D
   snapshots: (j, front = 0) => {
-    if (!j.stl) return [];
+    const stl = j.stl;
+    if (!stl) return [];
     const cv = document.createElement('canvas'); const k = Math.min(window.devicePixelRatio || 1, 2);   // mesma resolução (800x600) em qualquer tela
     cv.style.cssText = `position:fixed;left:-2000px;top:0;width:${800 / k}px;height:${600 / k}px`; document.body.appendChild(cv);
-    const tris = X.stlToTriangles(j.stl); for (let i = 0; i < tris.length; i += 3) { tris[i] += j.mach.w / 2; tris[i + 1] += j.mach.d / 2; }
+    const tris = X.stlToTriangles(stl); for (let i = 0; i < tris.length; i += 3) { tris[i] += j.mach.w / 2; tris[i + 1] += j.mach.d / 2; }
     const v = createViewer(cv, null, {bed: [j.mach.w, j.mach.d], parts: [{tris}], layerH: j.layer, color: viewColor, onInfo: () => {}});
     const half = Math.PI / 2;
     const base = -front * half;   // gira todas as vistas conforme o lado escolhido como frente

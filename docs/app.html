@@ -328,6 +328,20 @@ footer .fb{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var
       <div id="coresBox" class="res"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b id="coresTit"></b><label id="coresOnL" style="display:flex;gap:8px;align-items:center;margin:0;font-weight:500"><input type="checkbox" id="coresOn" style="width:auto"> simular as trocas de cor</label></div><div class="fils" id="coresLista"></div><div class="note" id="coresNota"></div></div>
       <div id="bedBox" class="res" style="padding:12px">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Mesa de impressão</b><select id="bedSel" style="width:auto;max-width:100%"></select></div>
+        <div id="mesasBox" class="hide">
+          <label for="modoMesas">Como imprimir?</label>
+          <select id="modoMesas"><option value="junto">Tudo em uma mesa</option><option value="dividir">Dividir em mesas</option></select>
+          <div id="opMesas" class="hide">
+            <label style="display:flex;align-items:center;gap:8px;min-height:44px"><input id="umaMesa" type="checkbox" style="width:auto">Uma peça por mesa</label>
+            <div class="note" id="avisoMesas" role="status"></div>
+            <div id="abasMesas" style="display:flex;gap:6px;overflow:auto;padding:6px 0"></div>
+            <div id="moverBox" style="display:flex;flex-wrap:wrap;gap:6px">
+              <select id="pecaMesa" aria-label="Peça para mover" style="flex:1 1 135px;min-width:0"></select>
+              <select id="destinoMesa" aria-label="Mesa de destino" style="flex:1 1 120px;min-width:0"></select>
+              <button type="button" class="ghost" id="moverMesa">Mover</button>
+            </div>
+          </div>
+        </div>
         <canvas id="bedCv" role="img" aria-label="Visualização 3D da mesa de impressão com as peças" style="width:100%;height:380px;border-radius:8px;background:#0b0e14;touch-action:none;display:block;margin-top:10px"></canvas>
         <div class="vbtns"><button class="ghost" data-bv="bed">Mesa inteira</button><button class="ghost" data-bv="top">De cima</button><button class="ghost" data-bv="home">Peças</button></div>
         <div class="note" id="bedInfo" aria-live="polite"></div>
@@ -369,7 +383,7 @@ footer .fb{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:var
       </div>
       <details class="adv"><summary>Como chegamos nesse valor</summary><div id="qDetail"></div></details>
       <details class="adv"><summary>Meus custos (filamento, energia, máquina)</summary><div class="note">São valores de exemplo: ajuste para os seus. Ficam salvos neste navegador.</div><div class="row3" id="qInputs"></div><div class="item"><b style="color:var(--tx)">Não sabe o preço do kWh?</b><div class="note">Pegue na conta de luz o valor total e os kWh consumidos.</div><div class="row"><div><label for="billValue">Valor da conta (R$)</label><input id="billValue" type="number" min="0" step="any"></div><div><label for="billKwh">Consumo (kWh)</label><input id="billKwh" type="number" min="0" step="any"></div></div><button type="button" class="ghost sm" id="billGo">Calcular minha tarifa</button></div></details>
-      <details class="adv" id="qCmp"><summary>Comparar todas as mesas</summary><div class="tw"><table class="qtable" id="qTable"></table></div></details>
+      <div id="qResumoMesas"></div><details class="adv" id="qCmp"><summary>Comparar todas as mesas</summary><div class="tw"><table class="qtable" id="qTable"></table></div></details>
       <details class="adv" id="qViewBox"><summary>Ver a mesa em 3D</summary><canvas id="qCv" role="img" aria-label="Visualização 3D da mesa com as peças do orçamento" style="width:100%;height:300px;border-radius:8px;background:#0b0e14;touch-action:none;display:block"></canvas><div class="note" id="qViewInfo"></div></details>
     </div>
   </div>

@@ -222,15 +222,22 @@ function dentro(px, py, pz, t, ini, fim) {
   return k % 2 === 1;
 }
 /** Do maior para o menor. Migalhas (menos de 1 mm) saem; casca dentro de outra fica junto. */
-function solidos(tri) {
+function componentes(tri) {
   const n = tri.length / 9, nv = n * 3, bits = new Int32Array(tri.buffer, tri.byteOffset, tri.length); let cap = 1024; while (cap < nv * 1.6) cap *= 2;
-  const tab = new Int32Array(cap).fill(-1), pai = new Int32Array(nv), id = new Int32Array(nv);
+  const tab = new Int32Array(cap).fill(-1), pai = new Int32Array(n);
   const raizDe = x => { while (pai[x] !== x) { pai[x] = pai[pai[x]]; x = pai[x]; } return x; };
-  for (let i = 0; i < nv; i++) { pai[i] = i; const a = bits[i * 3] === -2147483648 ? 0 : bits[i * 3], b = bits[i * 3 + 1] === -2147483648 ? 0 : bits[i * 3 + 1], c = bits[i * 3 + 2] === -2147483648 ? 0 : bits[i * 3 + 2]; let h = Math.imul(a, 0x9E3779B1) ^ Math.imul(b, 0x85EBCA77) ^ Math.imul(c, 0xC2B2AE3D); h = (h ^ h >>> 15) & cap - 1;
-    for (;;) { const j = tab[h]; if (j < 0) { tab[h] = i; id[i] = i; break; } if (tri[j * 3] === tri[i * 3] && tri[j * 3 + 1] === tri[i * 3 + 1] && tri[j * 3 + 2] === tri[i * 3 + 2]) { id[i] = j; break; } h = h + 1 & cap - 1; } }
-  for (let i = 0; i < nv; i += 3) { const a = raizDe(id[i]), b = raizDe(id[i + 1]); if (a !== b) pai[Math.max(a, b)] = Math.min(a, b); const c = raizDe(id[i + 2]), d = raizDe(id[i]); if (c !== d) pai[Math.max(c, d)] = Math.min(c, d); }
-  const rot = new Map(), de = new Int32Array(n); for (let i = 0; i < n; i++) { const r = raizDe(id[i * 3]); let k = rot.get(r); if (k === undefined) rot.set(r, k = rot.size); de[i] = k; }
-  const q = rot.size; if (q === 1) return [tri];
+  for (let i = 0; i < nv; i++) { const face = Math.floor(i / 3);
+    if (i % 3 === 0) pai[face] = face;
+    const a = bits[i * 3] === -2147483648 ? 0 : bits[i * 3], b = bits[i * 3 + 1] === -2147483648 ? 0 : bits[i * 3 + 1], c = bits[i * 3 + 2] === -2147483648 ? 0 : bits[i * 3 + 2]; let h = Math.imul(a, 0x9E3779B1) ^ Math.imul(b, 0x85EBCA77) ^ Math.imul(c, 0xC2B2AE3D); h = (h ^ h >>> 15) & cap - 1;
+    for (;;) { const j = tab[h]; if (j < 0) { tab[h] = i; break; } if (tri[j * 3] === tri[i * 3] && tri[j * 3 + 1] === tri[i * 3 + 1] && tri[j * 3 + 2] === tri[i * 3 + 2]) {
+      const x = raizDe(face), y = raizDe(Math.floor(j / 3));
+      if (x !== y) pai[Math.max(x, y)] = Math.min(x, y);
+      break; } h = h + 1 & cap - 1; } }
+  const rot = new Map(), de = new Int32Array(n); for (let i = 0; i < n; i++) { const r = raizDe(i); let k = rot.get(r); if (k === undefined) rot.set(r, k = rot.size); de[i] = k; }
+  return {de, q: rot.size};
+}
+function solidos(tri) {
+  const n = tri.length / 9, {de, q} = componentes(tri); if (q === 1) return [tri];
   const ini = new Int32Array(q + 1); for (const k of de) ini[k + 1]++; for (let k = 0; k < q; k++) ini[k + 1] += ini[k];
   const t = new Float32Array(tri.length), tc = tri.cor && new Int32Array(n), pos = ini.slice(); for (let i = 0; i < n; i++) { const p = pos[de[i]]++; t.set(tri.subarray(i * 9, i * 9 + 9), p * 9); if (tc) tc[p] = tri.cor[i]; }
   const cx = []; for (let k = 0; k < q; k++) { const a = [1 / 0, 1 / 0, 1 / 0], b = [-1 / 0, -1 / 0, -1 / 0]; for (let p = ini[k] * 9; p < ini[k + 1] * 9; p++) { const j = p % 3, x = t[p]; if (x < a[j]) a[j] = x; if (x > b[j]) b[j] = x; } cx.push({ k, a, b, d: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) }); }
@@ -295,6 +302,8 @@ function unir(ps) {
   const tris = ps.map(p => lerSTL(p.stl)), n = tris.reduce((s, t) => s + t.length / 9, 0); if (n > MAX_TOTAL) throw new MalhaInvalida('Esta montagem tem triângulos demais para um arquivo só.');
   const b = cabeca(n); let pos = 84; tris.forEach((t, i) => { const q = ps[i].matriz; escrever(t, b, pos, mapa([q[0], q[4], q[8], q[1], q[5], q[9], q[2], q[6], q[10], q[3], q[7], q[11]])); pos += t.length / 9 * 50; }); return b;
 }
-raiz.Malha3mf = { Pacote };
+raiz.Malha3mf = { Pacote, componentes };
 })(globalThis);
 export const Pacote = globalThis.Malha3mf.Pacote;
+
+export const componentes = globalThis.Malha3mf.componentes;
