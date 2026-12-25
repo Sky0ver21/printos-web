@@ -90,6 +90,7 @@ document.querySelectorAll('.modal').forEach(m => m.addEventListener('mousedown',
 
 /* =================== conta, planos e cota =================== */
 function renderAcct() {
+  if (!D.dono()) D.assume();   // entrou agora: o que fizer daqui em diante ja e da conta
   const st = A.status();
   $('acctBox').innerHTML = st
     ? `<span class="chipu" id="chipAcct">${esc(st.user.name.split(' ')[0])} · <b>${st.plan.name}</b> · ${st.used}/${st.limit} hoje</span>`
@@ -119,7 +120,7 @@ $('aGo').onclick = async () => {
 $('btnPlans').onclick = () => openPlans();
 // Conta nova leva o que foi feito sem conta. Em conta que ja existe, pergunta: o aparelho pode ter sido usado por outra pessoa.
 function trazDados(nova) {
-  if (!D.temSemConta() || !(nova || confirm(`Há orçamentos, estoque ou preços salvos sem conta neste navegador. Trazer para a conta de ${A.current().name}?`))) return;
+  if (!D.temSemConta() || !(nova || confirm(`Há orçamentos, pedidos, estoque ou preços salvos sem conta neste navegador. Trazer para a conta de ${A.current().name}?`))) return;
   toast(D.trazerSemConta() ? 'O que você fez sem conta agora está na sua conta.' : 'Falta espaço neste navegador. O que faltou trazer continua salvo sem conta.');
 }
 // Dados de quem esta na conta agora, com a peca que esta na tela.

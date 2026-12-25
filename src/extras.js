@@ -3,7 +3,7 @@
 import {quotePdf} from './pdf.js';
 import {quoteTextMesa, brl} from './quote.js';
 import {parseSliced} from './gimport.js';
-import {le as read, grava, dono, HIST as K_HIST, STOCK as K_STOCK, BRAND as K_BRAND} from './dados.js';
+import {le as read, grava, dono, novoPedido, HIST as K_HIST, STOCK as K_STOCK, BRAND as K_BRAND} from './dados.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -119,13 +119,11 @@ export function initExtras(ctx) {
   $('pdfShare').onclick = () => pdfRun(true);
   $('pdfShare').hidden = !(navigator.canShare && navigator.canShare({files: [new File([''], 'a.pdf', {type: 'application/pdf'})]}));
   // vira um cartao na tela Pedidos (mesmo navegador, mesma chave que web/pedidos-dados.js do Cinema).
-  // Ainda comum a todas as contas: separar exige mudar a tela Pedidos do Cinema junto, senao o pedido some de la.
+  // dados.js separa por conta e escolhe a chave que a versao da tela Pedidos enxerga.
   $('qpedido').onclick = () => {
     const q = ctx.current(); if (!q) return; const {j, c} = q;
-    let list; try { const t = localStorage.getItem('printos_pedidos'); list = t ? JSON.parse(t) : []; if (!Array.isArray(list)) throw 0; } catch (e) { toast('A lista de pedidos precisa de conserto. Abra a tela Pedidos.'); return; }
-    if (list.length >= 500) { toast('Há 500 pedidos guardados. Exclua os antigos na tela Pedidos.'); return; }
-    list.push({id: uid(), criado: Date.now(), cliente: '', fone: '', peca: String(j.base || 'Peça').slice(0, 80), qtd: Math.min(9999, Math.max(1, c.ordered)), total: Math.round(c.totalPedido * 100) / 100, minutos: Math.round(c.minutosPedido), gramas: Math.round(c.gramasPedido), entrega: '', nota: '', etapa: 'orcamento'});
-    try { localStorage.setItem('printos_pedidos', JSON.stringify(list)); } catch (e) { toast('Não foi possível salvar neste navegador.'); return; }
+    const erro = novoPedido({id: uid(), criado: Date.now(), cliente: '', fone: '', peca: String(j.base || 'Peça').slice(0, 80), qtd: Math.min(9999, Math.max(1, c.ordered)), total: Math.round(c.totalPedido * 100) / 100, minutos: Math.round(c.minutosPedido), gramas: Math.round(c.gramasPedido), entrega: '', nota: '', etapa: 'orcamento'});
+    if (erro) { toast({conserto: 'A lista de pedidos precisa de conserto. Abra a tela Pedidos.', limite: 'Há 500 pedidos guardados. Exclua os antigos na tela Pedidos.', espaco: 'Não foi possível salvar: falta espaço neste navegador.'}[erro]); return; }
     toast('Virou pedido. Complete o cliente e a entrega na tela Pedidos.');
     let a = $('qverped'); if (!a) { a = document.createElement('a'); a.id = 'qverped'; a.className = 'no-print'; a.href = location.pathname.startsWith('/printos/') ? '/pedidos.html' : '../printos-cinema/pedidos.html'; a.textContent = 'Abrir Pedidos'; a.style.cssText = 'display:inline-flex;align-items:center;min-height:44px;padding:0 10px'; $('qpedido').after(a); }
   };
