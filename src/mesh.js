@@ -1,5 +1,6 @@
 // Leitura de STL / 3MF no navegador. Triangulos = Float32Array [x1,y1,z1,x2,y2,z2,x3,y3,z3, ...]
 import JSZip from 'jszip';
+import {Pacote} from './malha3mf.js';
 
 const num = s => parseFloat(s);
 
@@ -28,11 +29,12 @@ export async function openModel(file) {
   const name = file.name, m = await abrir(await file.arrayBuffer(), name);
   if (m.kind !== 'zip') return m;
   const parts = [], gcodes = [];   // ZIP: cada arquivo (e cada mesa de um 3MF) vira uma "mesa"; ZIP dentro de ZIP tambem
+  let fora = 0;
   const entrar = async (zip, nivel) => {
     for (const path of Object.keys(zip.files).sort()) {
       const f = zip.files[path], short = path.split('/').pop();
       if (f.dir || /(^|\/)(__MACOSX|\.)/.test(path) || !(EXT.test(short) || !short.includes('.'))) continue;
-      if (parts.length >= 60) break;
+      if (parts.length >= 60) { if (/\.(stl|3mf)$/i.test(short)) fora++; continue; }
       let p; try { p = await abrir(await f.async('arraybuffer'), short); } catch { continue; }
       if (p.kind === 'zip') { if (nivel < 3) await entrar(p.zip, nivel + 1); } else (p.kind === 'gcode' ? gcodes : parts).push(p);
     }
@@ -40,7 +42,7 @@ export async function openModel(file) {
   await entrar(m.zip, 0);
   if (!parts.length && gcodes.length) return {...gcodes[0], mais: gcodes.length - 1};
   if (!parts.length) throw new Error('O ZIP não tem nenhum arquivo STL, 3MF ou G-code que eu consiga abrir.');
-  return {kind: 'bundle', name, parts};
+  return {kind: 'bundle', name, parts, fora};
 }
 
 async function text(zip, path) {
@@ -108,6 +110,8 @@ function stlTriangles(buf) {
         const o = 84 + i * 50 + 12;
         for (let k = 0; k < 9; k++) T[i * 9 + k] = dv.getFloat32(o + k * 4, true);
       }
+      const b = new Uint8Array(buf, 0, 84);   // STL montado no PrintOS Cinema: a paleta vai no cabecalho e o indice no fim de cada triangulo
+      if (b[14] === 0 && b[15] === 67) { const pal = [0]; for (let i = 0; i < Math.min(21, b[16]); i++) pal.push((b[17 + i * 3] << 16 | b[18 + i * 3] << 8 | b[19 + i * 3]) + 1); T.cor = new Int32Array(n); for (let i = 0; i < n; i++) T.cor[i] = pal[dv.getUint16(84 + i * 50 + 48, true)] || 0; }
       return T;
     }
   }
@@ -116,9 +120,24 @@ function stlTriangles(buf) {
   return Float32Array.from(v.slice(0, Math.floor(v.length / 9) * 9));
 }
 
+// Le a mesa pedida com as cores (partes por filamento, materiais do 3MF e pintura a mao). T.cor: 0xRRGGBB + 1 por triangulo.
+async function tresMF(model, plate) {
+  const p = model.pacote || (model.pacote = await Pacote.abrir(new Blob([model.buf]))), usos = p.lista().filter(([, , m]) => m === null || m === plate), partes = [];
+  for (const [oid, m] of usos) {
+    const t = await p.malha(oid), T = new Float32Array(t.length), e = p.escala;
+    for (let i = 0; i < t.length; i += 3) { const [x, y, z] = [t[i], t[i + 1], t[i + 2]]; T[i] = (x * m[0] + y * m[3] + z * m[6] + m[9]) * e; T[i + 1] = (x * m[1] + y * m[4] + z * m[7] + m[10]) * e; T[i + 2] = (x * m[2] + y * m[5] + z * m[8] + m[11]) * e; }
+    partes.push([T, t.cor]);
+  }
+  const n = partes.reduce((s, [T]) => s + T.length, 0), out = new Float32Array(n), cor = new Int32Array(n / 9); let k = 0;
+  for (const [T, c] of partes) { out.set(T, k); if (c) cor.set(c, k / 9); k += T.length; }
+  if (cor.some(c => c)) out.cor = cor;
+  return out;
+}
+
 export async function getTriangles(model, plate) {
   if (model.kind === 'bundle') { const e = model.flat.find(x => x.n === plate); if (!e) throw new Error('Peça não encontrada no ZIP.'); return getTriangles(e.sub, e.subPlate); }
   if (model.kind === 'stl') return stlTriangles(model.buf);
+  try { const T = await tresMF(model, plate); if (T.length) return T; } catch (e) { console.warn('leitura com cores falhou, usando a simples:', e); }
   const zip = model.zip;
   const main = await text(zip, '3D/3dmodel.model');
   if (!main) throw new Error('3MF inválido (sem 3D/3dmodel.model)');

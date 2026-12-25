@@ -27,6 +27,8 @@ export const MACHINES = [
   {id: 'sv06', brand: 'Sovol', name: 'SV06', w: 220, d: 220, h: 250, nozMax: 300, bedMax: 100},
   {id: 'custom', brand: 'Outra', name: 'Personalizada (informe as medidas)', w: 220, d: 220, h: 250, nozMax: 300, bedMax: 110, custom: true, note: 'Informe o tamanho da sua mesa. G-code genérico Marlin.'}
 ];
+// Trocador automatico de filamento de cada maquina (acessorio, quase sempre vendido a parte). cores: quantas por unidade.
+export const TROCADOR = {bb_a1mini: ['AMS lite', 4], bb_a1: ['AMS lite', 4], bb_p1p: ['AMS', 4], bb_p1s: ['AMS', 4], bb_x1c: ['AMS', 4], bb_h2d: ['AMS', 4], mk3s: ['MMU3', 5], mk4: ['MMU3', 5]};
 export const machineById = id => MACHINES.find(m => m.id === id) || MACHINES[0];
 
 // G-code de inicio/fim. Ender-3 V3 SE: o original da Creality (testado). Demais: generico, com a linha de limpeza na frente da mesa.
@@ -47,20 +49,25 @@ G92 E0 ;Reset Extruder
 G1 E-1.0000 F1800 ;Retract a bit
 G1 Z2.0 F3000 ;Move Z Axis up
 G1 E0.0000 F1800`;
-const V3SE_END = `G91 ;Relative positionning
+const v3seEnd = (inicio, subida) => `G91 ;Relative positionning
 G1 E-2 F2700 ;Retract a bit
-G1 E-2 Z0.2 F2400 ;Retract and raise Z
+G1 E-2${inicio ? ` Z${inicio}` : ''} F2400 ;Retract${inicio ? ' and raise Z' : ''}
 G1 X5 Y5 F3000 ;Wipe out
-G1 Z10 ;Raise Z more
-G90 ;Absolute positionning
+${subida ? `G1 Z${subida} ;Raise Z more\n` : ''}G90 ;Absolute positionning
 G1 X0 Y220 ;Present print
 M106 S0 ;Turn-off fan
 M104 S0 ;Turn-off hotend
 M140 S0 ;Turn-off bed
 M84 X Y E ;Disable all steppers but Z`;
 
-export function gcodeBounds(m, nozzle, bed) {
+export function gcodeBounds(m, nozzle, bed, area) {
   const r = Math.round;
+  // Em milésimos de mm para evitar resíduos de ponto flutuante no G-code.
+  const livre = area ? Math.max(0, Math.floor(m.h * 1000) - Math.ceil(area.topo * 1000)) : 10200;
+  const inicio = m.id === 'ender3v3se' ? Math.min(200, livre) : 0;
+  const subida = Math.min(10000, livre - inicio) / 1000;
+  const levantar = subida ? `G1 Z${subida} F3000 ;Raise Z\n` : '';
+  const ocupa = (x, len) => area && area.x0 <= x + len + 5 && area.x1 >= x - 5 && area.y0 <= 17 && area.y1 >= 5;
   if (m.bambu) {
     // Marlin-like: serve para imprimir o .gcode puro pelo cartao SD. NAO inclui calibracao de fluxo, limpeza de bico nem AMS do Bambu Studio.
     const len = Math.min(150, m.w - 40);
@@ -75,25 +82,24 @@ M109 S${r(nozzle)} ;Wait for nozzle
 G90 ;Absolute positioning
 M83 ;Relative extrusion
 G1 Z2 F3000
-G1 X20 Y10 Z0.3 F6000 ;Move to purge line start
+${ocupa(20, len) ? '' : `G1 X20 Y10 Z0.3 F6000 ;Move to purge line start
 G1 X${20 + len} Y10 Z0.3 F2400 E16 ;Purge line 1
 G1 X${20 + len} Y12 Z0.3 F6000 ;Step over
 G1 X20 Y12 Z0.3 F2400 E16 ;Purge line 2
-G92 E0
+`}G92 E0
 G1 E-0.8 F1800 ;Retract
 G1 Z2 F3000 ;Lift
 M82 ;Absolute extrusion
 G92 E0`, end: `G91 ;Relative positioning
 G1 E-1 F1800 ;Retract
-G1 Z10 F3000 ;Raise Z
-G90 ;Absolute positioning
+${levantar}G90 ;Absolute positioning
 G1 X${m.w - 10} Y${m.d - 10} F6000 ;Present print
 M106 S0 ;Fan off
 M104 S0 ;Hotend off
 M140 S0 ;Bed off
 M84 ;Disable steppers`};
   }
-  if (m.id === 'ender3v3se') return {start: V3SE_START.replaceAll('{BED}', r(bed)).replaceAll('{NOZ}', r(nozzle)), end: V3SE_END};
+  if (m.id === 'ender3v3se') return {start: V3SE_START.replaceAll('{BED}', r(bed)).replaceAll('{NOZ}', r(nozzle)), end: v3seEnd(inicio / 1000, subida)};
   const len = Math.min(150, m.w - 30);
   const start = `M220 S100 ;Reset Feedrate
 M221 S100 ;Reset Flowrate
@@ -105,19 +111,18 @@ M83 ;Relative extrusion
 M190 S${r(bed)} ;Wait for bed
 M109 S${r(nozzle)} ;Wait for nozzle
 G1 Z2 F3000
-G1 X10 Y10 Z0.3 F5000 ;Move to purge line start
+${ocupa(10, len) ? '' : `G1 X10 Y10 Z0.3 F5000 ;Move to purge line start
 G1 X${10 + len} Y10 Z0.3 F1500 E15 ;Purge line 1
 G1 X${10 + len} Y12 Z0.3 F5000 ;Step over
 G1 X10 Y12 Z0.3 F1500 E15 ;Purge line 2
-G92 E0
+`}G92 E0
 G1 E-1 F1800 ;Retract
 G1 Z2 F3000 ;Lift
 M82 ;Absolute extrusion
 G92 E0`;
   const end = `G91 ;Relative positioning
 G1 E-2 F2700 ;Retract
-G1 Z10 F3000 ;Raise Z
-G90 ;Absolute positioning
+${levantar}G90 ;Absolute positioning
 G1 X0 Y${m.d} F3000 ;Present print
 M106 S0 ;Fan off
 M104 S0 ;Hotend off

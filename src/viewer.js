@@ -52,7 +52,7 @@ export function smoothMesh(T, crease = 38) {
 const VS = `
 attribute vec3 a_pos; attribute vec2 a_n;
 attribute vec3 i_p1; attribute vec3 i_p2; attribute vec4 i_m;
-uniform mat4 u_m; uniform mat3 u_nm; uniform vec3 u_pal[10];
+uniform mat4 u_m; uniform mat3 u_nm; uniform vec3 u_pal[10]; uniform vec3 u_fil[16]; uniform float u_cores;
 varying vec3 v_c; varying vec3 v_n; varying float v_lit;
 void main(){
   vec3 d = i_p2 - i_p1; float L = length(d);
@@ -64,7 +64,8 @@ void main(){
   vec3 p = i_p1 + a * al + b * (a_pos.y * hw) + up * (a_pos.z * i_m.z - i_m.z);
   gl_Position = u_m * vec4(p, 1.);
   v_n = u_nm * (b * a_n.x + up * a_n.y);
-  v_c = u_pal[int(i_m.x + .5)]; v_lit = i_m.x > 7.5 && i_m.x < 8.5 ? 0. : 1.;
+  float fil = floor((i_m.x + .5) / 16.), cat = i_m.x - fil * 16.;   // categoria + 16 x filamento
+  v_c = u_cores > .5 && cat < 7.5 ? u_fil[int(fil + .5)] : u_pal[int(cat + .5)]; v_lit = cat > 7.5 && cat < 8.5 ? 0. : 1.;
 }`;
 const FS = `
 precision mediump float;
@@ -141,7 +142,7 @@ export function createViewer(cv, data, opts = {}) {
       while (l + 1 < nl && layers[l + 1] <= i) l++;
       const k = CAT_OF[ty[i]], o = fill[k]++ * 10, p = i * 6, B = bufs[k];
       B[o] = pos[p]; B[o + 1] = pos[p + 1]; B[o + 2] = pos[p + 2]; B[o + 3] = pos[p + 3]; B[o + 4] = pos[p + 4]; B[o + 5] = pos[p + 5];
-      B[o + 6] = k; B[o + 7] = 0.42; B[o + 8] = layerH; B[o + 9] = 0.5;
+      B[o + 6] = k + 16 * (data.cor ? data.cor[i] : 0); B[o + 7] = 0.42; B[o + 8] = layerH; B[o + 9] = 0.5;
       lens[k] += Math.hypot(pos[p + 3] - pos[p], pos[p + 4] - pos[p + 1]);
       ends[k][l + 1] = fill[k];
     }
@@ -168,7 +169,8 @@ export function createViewer(cv, data, opts = {}) {
   const pg = prog(VS, FS, {a_pos: 0, a_n: 1, i_p1: 2, i_p2: 3, i_m: 4});
   const mp = prog(MVS, MFS, {m_pos: 0, m_n: 1});
   const U = (p, n2) => gl.getUniformLocation(p, n2);
-  const uM = U(pg, 'u_m'), uNM = U(pg, 'u_nm'), uPal = U(pg, 'u_pal');
+  const uM = U(pg, 'u_m'), uNM = U(pg, 'u_nm'), uPal = U(pg, 'u_pal'), uFil = U(pg, 'u_fil'), uCores = U(pg, 'u_cores');
+  const filPal = new Float32Array(48).fill(.8); (opts.filamentos || []).slice(0, 16).forEach((c, i) => filPal.set(c, i * 3));
   const mM = U(mp, 'u_m'), mNM = U(mp, 'u_nm'), mCol = U(mp, 'u_col'), mClip = U(mp, 'u_clip'), mLh = U(mp, 'u_lh');
   gl.useProgram(pg); gl.uniform3fv(uPal, catPal);
 
@@ -202,7 +204,7 @@ export function createViewer(cv, data, opts = {}) {
 
   const draw = () => {
     V.dirty = false;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+    const dpr = window.PrintOSNitidez ? window.PrintOSNitidez() : Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     gl.viewport(0, 0, w, h); if (V.paper) gl.clearColor(.95, .955, .96, 1); else gl.clearColor(.043, .055, .078, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     const cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch), R = V.R, c = V.center;
@@ -212,12 +214,12 @@ export function createViewer(cv, data, opts = {}) {
     const P = new Float32Array([f / a, 0, 0, 0, 0, f, 0, 0, 0, 0, q, -1, 0, 0, r, 0]);
     const RR = mul(Rx, Rz), M = mul(P, mul(tr(V.tx, V.ty, -V.dist), mul(RR, tr(-c[0], -c[1], -c[2])))), N3 = new Float32Array([RR[0], RR[1], RR[2], RR[4], RR[5], RR[6], RR[8], RR[9], RR[10]]);
     // mesa + trajetos (fitas instanciadas)
-    gl.useProgram(pg); gl.uniform3fv(uPal, V.paper ? paperPal : catPal); gl.uniformMatrix4fv(uM, false, M); gl.uniformMatrix3fv(uNM, false, N3);
+    gl.useProgram(pg); gl.uniform3fv(uPal, V.paper ? paperPal : catPal); gl.uniformMatrix4fv(uM, false, M); gl.uniformMatrix3fv(uNM, false, N3); gl.uniform3fv(uFil, filPal);
     gl.disableVertexAttribArray(1); gl.enableVertexAttribArray(1); attribs(true);
     gl.bindBuffer(gl.ARRAY_BUFFER, tplBuf); gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
     divisor(0, 0); divisor(1, 0); divisor(2, 1); divisor(3, 1); divisor(4, 1);
-    bindInst(bedBuf); drawInst(NV, bedCount);
+    gl.uniform1f(uCores, 0); bindInst(bedBuf); drawInst(NV, bedCount); gl.uniform1f(uCores, V.mode === 'cores' ? 1 : 0);
     const li = Math.min(V.layer, nl);
     const cats = V.mode === 'model' ? SUPPORT_CATS : [...Array(ncat).keys()];
     for (const k of cats) { if (!V.vis[k] || !gpu[k]) continue; const cnt = ends[k][li]; if (!cnt) continue; bindInst(gpu[k]); drawInst(NV, cnt); }

@@ -1,4 +1,7 @@
 // Recomendacao de perfil (porta do server.py) + traducao para configuracoes do CuraEngine.
+const DENSIDADE = {PLA: 1.24, PETG: 1.27, ABS: 1.04, ASA: 1.07, TPU: 1.21, NYLON: 1.14, PA: 1.14, PC: 1.20};
+export const pesoGramas = (mm3, material) => mm3 / 1000 * (DENSIDADE[String(material).trim().toUpperCase()] || DENSIDADE.PLA);
+
 export const MATERIALS = {PLA: [220, 85], PETG: [235, 75], TPU: [220, 50]};
 
 export function recommend(a) {
@@ -24,13 +27,22 @@ export function recommend(a) {
 
 import {gcodeBounds} from './machines.js';
 
+export function erroTemperatura(nozzle, bed, maquinas) {
+  if (!Number.isFinite(nozzle) || nozzle < 150) return 'Informe a temperatura do bico a partir de 150°C.';
+  if (!Number.isFinite(bed) || bed < 0) return 'Informe a temperatura da mesa a partir de 0°C.';
+  for (const m of maquinas) {
+    if (nozzle > m.nozMax || bed > m.bedMax) return `Limites da ${m.name}: bico até ${m.nozMax}°C e mesa até ${m.bedMax}°C. Ajuste ou desmarque a impressora.`;
+  }
+  return null;
+}
+
 export const SUPPORT_DEFAULTS = {where: 'everywhere', angle: 45, density: 15, pattern: 'zigzag', roof: false, xy: 0.8, z: 0.2, treeAngle: 50, treeDia: 2, treeDist: 4};
 const GLOBAL = new Set(['machine_width', 'machine_depth', 'machine_height', 'layer_height', 'layer_height_0', 'adhesion_type',
   'machine_start_gcode', 'machine_end_gcode', 'machine_heated_bed']);
 
 // settings: {nozzle, bed}; rec: recommend(); opts: {support, brim}; machine: item de MACHINES; extras: ajustes avancados (Premium)
 export function curaOverrides(settings, rec, opts, machine, extras) {
-  const lw = 0.4, gb = gcodeBounds(machine, settings.nozzle, settings.bed);
+  const lw = 0.4, gb = gcodeBounds(machine, settings.nozzle, settings.bed, opts.area);
   const o = {
     layer_height: rec.layer, layer_height_0: 0.2,
     machine_width: machine.w, machine_depth: machine.d, machine_height: machine.h,

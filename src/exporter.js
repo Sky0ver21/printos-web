@@ -61,7 +61,9 @@ export async function sendMoonraker(base, blob, filename, print) {
 // Todos os resultados num ZIP: uma pasta por impressora, cada uma com o G-code e o resumo.
 export async function buildAll(items) {
   const z = new JSZip();
-  for (const it of items) { const d = (it.folder || 'impressora') + '/'; z.file(d + it.name + '.gcode', it.gcode); z.file(d + it.name + '_resumo.txt', it.summary); }
+  for (const it of items) { const d = (it.folder || 'impressora') + '/'; let nome = it.name;
+    for (let k = 2; z.file(d + nome + '.gcode'); k++) nome = it.name.slice(0, Math.max(1, Math.min(it.name.length, 8 - String(k).length))) + k; // mesas com nome igual: nao apaga a anterior e cabe em 8 letras
+    z.file(d + nome + '.gcode', it.gcode); z.file(d + nome + '_resumo.txt', it.summary); }
   const data = await z.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
   return {blob: new Blob([data], {type: 'application/zip'}), filename: 'printos_resultados.zip'};
 }

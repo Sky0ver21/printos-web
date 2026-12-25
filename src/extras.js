@@ -24,10 +24,11 @@ export function initExtras(ctx) {
   $('btnMenu').onclick = () => open(true); $('menuClose').onclick = () => open(false);
   menu.onclick = e => { if (e.target === menu) open(false); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.classList.contains('hide')) open(false); });
+  const CINEMA = location.pathname.startsWith('/printos/') ? '/' : '../printos-cinema/';   // no app do computador o Cinema fica na raiz
   const actions = {
     printer: () => ctx.show(1), file: () => ctx.openFile(), settings: () => ctx.goStep(2), calc: () => ctx.show(6),
     result: () => ctx.show(5), hist: () => { drawHist(); modal('mHist', true); }, stock: () => { drawStock(); modal('mStock', true); },
-    help: () => modal('mHelp', true)
+    help: () => modal('mHelp', true), montar: () => { location.href = CINEMA + 'montagem.html'; }, filmar: () => { location.href = CINEMA; }
   };
   menu.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { open(false); actions[b.dataset.go](); });
 
@@ -115,6 +116,16 @@ export function initExtras(ctx) {
   $('pdfGo').onclick = () => pdfRun(false);
   $('pdfShare').onclick = () => pdfRun(true);
   $('pdfShare').hidden = !(navigator.canShare && navigator.canShare({files: [new File([''], 'a.pdf', {type: 'application/pdf'})]}));
+  // vira um cartao na tela Pedidos (mesmo navegador, mesma chave que web/pedidos-dados.js do Cinema)
+  $('qpedido').onclick = () => {
+    const q = ctx.current(); if (!q) return; const {j, c} = q;
+    let list; try { const t = localStorage.getItem('printos_pedidos'); list = t ? JSON.parse(t) : []; if (!Array.isArray(list)) throw 0; } catch (e) { toast('A lista de pedidos precisa de conserto. Abra a tela Pedidos.'); return; }
+    if (list.length >= 500) { toast('Há 500 pedidos guardados. Exclua os antigos na tela Pedidos.'); return; }
+    list.push({id: uid(), criado: Date.now(), cliente: '', fone: '', peca: String(j.base || 'Peça').slice(0, 80), qtd: Math.min(9999, Math.max(1, c.ordered)), total: Math.round(c.totalPedido * 100) / 100, minutos: Math.round(c.minutosPedido), gramas: Math.round(c.gramasPedido), entrega: '', nota: '', etapa: 'orcamento'});
+    if (!write('printos_pedidos', list)) { toast('Não foi possível salvar neste navegador.'); return; }
+    toast('Virou pedido. Complete o cliente e a entrega na tela Pedidos.');
+    let a = $('qverped'); if (!a) { a = document.createElement('a'); a.id = 'qverped'; a.className = 'no-print'; a.href = location.pathname.startsWith('/printos/') ? '/pedidos.html' : '../printos-cinema/pedidos.html'; a.textContent = 'Abrir Pedidos'; a.style.cssText = 'display:inline-flex;align-items:center;min-height:44px;padding:0 10px'; $('qpedido').after(a); }
+  };
   $('qsave').onclick = () => { if (save()) toast('Orçamento salvo no histórico.'); };
 
   /* ---------- orcamento sem fatiar aqui: G-code pronto ou digitado ---------- */
@@ -123,11 +134,11 @@ export function initExtras(ctx) {
     const f = $('gcodeFile').files[0]; if (!f) return; $('gcodeFile').value = '';
     // os resumos ficam no comeco ou no fim do arquivo: nao precisa ler tudo
     const txt = await f.slice(0, 300000).text() + '\n' + await f.slice(Math.max(0, f.size - 300000)).text();
-    const r = parseSliced(txt), name = f.name.replace(/\.(gcode|gco|g)$/i, '');
+    const r = parseSliced(txt, $('material').value), name = f.name.replace(/\.(gcode|gco|g)$/i, '');
     if (!r.minutes || !r.grams) { toast('Não achei tempo e peso nesse arquivo. Digite os dois.'); openManual(name, r); return; }
     ctx.addManual({base: name, minutes: r.minutes, grams: r.grams, pieces: 1}); toast('G-code importado.');
   };
-  const openManual = (name = '', r = {}) => { $('manName').value = name; $('manH').value = r.minutes ? Math.floor(r.minutes / 60) : ''; $('manM').value = r.minutes ? Math.round(r.minutes % 60) : ''; $('manG').value = r.grams ? r.grams.toFixed(1) : ''; $('manP').value = 1; modal('mManual', true); };
+  const openManual = (name = '', r = {}) => { $('manName').value = name; $('manH').value = r.minutes ? Math.floor(Math.round(r.minutes) / 60) : ''; $('manM').value = r.minutes ? Math.round(r.minutes) % 60 : ''; $('manG').value = r.grams ? r.grams.toFixed(1) : ''; $('manP').value = 1; modal('mManual', true); };
   $('btnManual').onclick = () => openManual();
   $('manGo').onclick = () => {
     const minutes = (parseFloat($('manH').value) || 0) * 60 + (parseFloat($('manM').value) || 0), grams = parseFloat($('manG').value) || 0;

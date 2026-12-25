@@ -26,7 +26,7 @@ export function layoutBed(items, mach, opts = {}) {
   for (const p of best.pos) {
     const {a} = p; let px, py;
     if (p.ok) { px = p.x + sx; py = p.y + sy; } else { px = W + 14 + a.w / 2; py = offY + a.d / 2; offY += a.d + 6; }
-    placed.push({tris: geom ? xform(a.o.it.tris, best.rot, px, py) : null, bad: !p.ok, name: a.o.it.name, x: px, y: py, w: a.w, d: a.d});
+    placed.push({tris: geom ? xform(a.o.it.tris, best.rot, px, py) : null, bad: !p.ok, name: a.o.it.name, cor: a.o.it.cor, x: px, y: py, w: a.w, d: a.d});
   }
   return {placed, fit: best.fit, total: insts.length, rot: best.rot};
 }
