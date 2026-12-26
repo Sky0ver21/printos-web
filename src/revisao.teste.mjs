@@ -64,7 +64,7 @@ test('arredonda antes de separar horas e minutos', () => {
   const c = calcMesa(DEFAULT_QUOTE, 119.8, 10, 1);
   assert.equal(fm(119.8), '2h00');
   assert.match(quoteText('Teste', 119.8, 10, c), /2h00/);
-  assert.equal(quoteTextMesa('Teste', 119.8, 10, c).match(/2h00/g).length, 2);
+  assert.doesNotMatch(quoteTextMesa('Teste', 119.8, 10, c), /\dh\d|prazo|mesa|tempo/i);
 });
 test('vender exatamente pelo custo não é prejuízo', () => { const r = calcMesa({...DEFAULT_QUOTE, margem: 0, falha: 0}, 0, 10, 49); assert.equal(r.abaixoDoCusto, false); });
 test('temperaturas respeitam os mínimos e todas as impressoras', () => {

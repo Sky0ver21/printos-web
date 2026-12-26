@@ -39,6 +39,6 @@ export function calcMesa(q, minutes, grams, pieces) {
 }
 
 export function quoteTextMesa(name, minutes, grams, c) {
-  const t = fm(minutes, true);
-  return `Orçamento de impressão 3D\nPeça: ${name}\nQuantidade pedida: ${c.ordered} peça(s)\nValor por peça: ${brl(c.porPeca)}\nTotal: ${brl(c.totalPedido)}\nPrazo de produção: ~${fm(c.minutosPedido)} de impressão (${c.mesas} mesa(s) de ${c.pieces} peça(s), ~${t} cada)`;
+  // sem horas de impressão: o prazo de entrega é a pessoa que combina com o cliente
+  return `Orçamento de impressão 3D\nPeça: ${name}\nQuantidade pedida: ${c.ordered} peça(s)\nValor por peça: ${brl(c.porPeca)}\nTotal: ${brl(c.totalPedido)}`;
 }

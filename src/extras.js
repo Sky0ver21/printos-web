@@ -97,13 +97,13 @@ export function initExtras(ctx) {
     const q = ctx.current(); if (!q) return;
     const {j, c} = q, b = {name: $('pdfBrand').value.trim() || 'Orçamento', contact: $('pdfContact').value.trim(), days: Math.max(1, parseInt($('pdfDays').value) || 7)}, client = $('pdfClient').value.trim();
     write(K_BRAND, b);
-    const min = Math.round(c.minutosPedido);
+
     let views = [];
     try { views = ctx.snapshots(j, +$('pdfFront').value || 0); } catch (e) { toast('Não foi possível gerar as imagens; o PDF sai sem elas.'); }
     const blob = await quotePdf({brand: b.name, contact: b.contact, views,
       lines: [`Data: ${today()} · válido por ${b.days} dia(s)`, ...(client ? ['Cliente: ' + client] : [])],
       head: ['Item', 'Qtd.', 'Valor unitário', 'Total'], row: [j.base, String(c.ordered), brl(c.porPeca), brl(c.totalPedido)],
-      total: 'Total: ' + brl(c.totalPedido), note: `Tempo de impressão estimado: ${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}. O prazo de entrega é combinado à parte.`});
+      total: 'Total: ' + brl(c.totalPedido), note: 'O prazo de entrega é combinado à parte.'});
     const name = 'orcamento-' + (String(client || j.base).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'peca') + '.pdf';
     save({client}); modal('mPdf', false);
     if (share) {
